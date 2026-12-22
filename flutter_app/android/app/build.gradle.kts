@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Base64
 import java.util.Properties
 
@@ -36,7 +37,7 @@ android {
         versionName = flutter.versionName
         // Without an ID the ads SDK crashes at start; Google's sample app ID shows nothing because no ad unit is set.
         manifestPlaceholders["admobAppId"] = defines["ADMOB_APP_ID"] ?: "ca-app-pub-3940256099942544~3347511713"
-        manifestPlaceholders["linkHost"] = java.net.URI(defines["BACKEND_URL"] ?: "https://book-of-universe.onrender.com").host
+        manifestPlaceholders["linkHost"] = URI(defines["BACKEND_URL"] ?: "https://book-of-universe.onrender.com").host
         // Lets Android show a push while the app is closed, before Dart runs.
         if (defines.containsKey("FIREBASE_APP_ID")) {
             resValue("string", "google_app_id", defines["FIREBASE_APP_ID"]!!)
