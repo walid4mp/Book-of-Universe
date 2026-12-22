@@ -86,11 +86,17 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refreshUnread() async {
+  /// Returns whether there are more unread notifications than before.
+  Future<bool> refreshUnread() async {
     try {
-      unread = await repo.unread();
+      final before = unread, now = await repo.unread();
+      if (now == before) return false;
+      unread = now;
       notifyListeners();
-    } catch (_) {/* badge only */}
+      return now > before;
+    } catch (_) {
+      return false; // badge only
+    }
   }
 
   Future<void> refreshEntitlement() async {

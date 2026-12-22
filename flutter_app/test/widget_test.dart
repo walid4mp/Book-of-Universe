@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io' show SocketException;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kawn_library/core/settings.dart';
@@ -23,6 +24,7 @@ import 'package:kawn_library/features/review/committee_page.dart';
 import 'package:kawn_library/features/shell/shell.dart';
 import 'package:kawn_library/features/writing/book_editor.dart';
 import 'package:kawn_library/features/writing/studio_page.dart';
+import 'package:kawn_library/main.dart';
 import 'helpers.dart';
 
 void size(WidgetTester t, Size s, {double text = 1}) {
@@ -219,5 +221,33 @@ void main() {
     await settle(t);
     expect(find.textContaining('آخر نسخة محفوظة'), findsOneWidget);
     expect(find.text('كتاب مميز'), findsWidgets);
+  });
+
+  testWidgets('a notification arriving while the app is open is announced and opens', (t) async {
+    size(t, const Size(400, 900));
+    for (final n in ['com.llfbandit.app_links/events', 'com.llfbandit.app_links/messages']) {
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(n), (_) async => null);
+    }
+    var unread = 0;
+    final env = (await t.runAsync(() => testEnv(roles: ['reader', 'admin'], routes: {
+          'unread_notifications': (_) => unread,
+          'my_notifications': (_) => [{'id': 'n1', 'type': 'new_submission', 'title': 'رواية', 'body': '', 'data': {'book_id': bookId}, 'is_read': false, 'created_at': '2026-01-01T00:00:00Z'}],
+        })))!;
+    await t.runAsync(env.session.refresh);
+    await t.pumpWidget(env.wrap(const AppGate(), nav: navigatorKey));
+    await settle(t);
+    await t.pump(const Duration(seconds: 46));
+    await settle(t);
+    expect(find.text('لديك إشعار جديد'), findsNothing);
+    unread = 1;
+    await t.pump(const Duration(seconds: 46));
+    await settle(t);
+    expect(find.text('لديك إشعار جديد'), findsOneWidget);
+    await t.tap(find.descendant(of: find.byType(SnackBar), matching: find.text('فتح')));
+    await settle(t);
+    expect(find.text('عمل جديد ينتظر المراجعة'), findsOneWidget);
+    await t.tap(find.text('عمل جديد ينتظر المراجعة'));
+    await settle(t);
+    expect(find.byType(CommitteePage), findsOneWidget);
   });
 }

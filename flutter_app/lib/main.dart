@@ -78,6 +78,7 @@ class AppGate extends StatefulWidget {
 
 class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
   StreamSubscription<Uri>? _links;
+  Timer? _poll;
   Json _app = const {};
   int _build = 0;
   VoidCallback? _pending;
@@ -90,6 +91,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _s.addListener(_onSession);
     _loadApp();
+    _poll = Timer.periodic(const Duration(seconds: 45), (_) => _checkNotifications());
     context.read<PushService>().start((d) => _whenReady((c) => openNotification(c, '${d['type'] ?? ''}', d)));
     if (!kIsWeb) _links = AppLinks().uriLinkStream.listen(_onLink, onError: (_) {});
   }
@@ -127,11 +129,20 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
     _pushedFor = id;
   }
 
+  /// Keeps the badge current while the app is open, and says so when something arrives.
+  Future<void> _checkNotifications() async {
+    final phase = WidgetsBinding.instance.lifecycleState;
+    if (_s.account == null || (phase != null && phase != AppLifecycleState.resumed)) return;
+    final arrived = await _s.refreshUnread(), c = navigatorKey.currentContext;
+    if (!arrived || c == null || !c.mounted) return;
+    ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(c.t('new_notification')), action: SnackBarAction(label: c.t('open'), onPressed: () => navigatorKey.currentState?.push(MaterialPageRoute<void>(builder: (_) => const NotificationsPage())))));
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed || !_s.signedIn) return;
     _loadApp();
-    _s.refreshUnread();
+    _checkNotifications();
     _s.repo.flushProgress().ignore();
   }
 
@@ -140,6 +151,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _s.removeListener(_onSession);
     _links?.cancel();
+    _poll?.cancel();
     super.dispose();
   }
 

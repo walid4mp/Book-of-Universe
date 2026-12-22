@@ -3,15 +3,21 @@ import '../../core/strings.dart';
 import '../../core/ui.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
+import '../admin/admin_people.dart';
 import '../billing/subscription_page.dart';
 import '../book/book_page.dart';
+import '../review/committee_page.dart';
 import '../writing/studio_page.dart';
 import 'push_service.dart';
 
 /// Opens what a notification is about. Used by the list and by taps on push messages.
 void openNotification(BuildContext c, String type, Map<String, dynamic> data) {
   final book = data['book_id'];
-  if (type.startsWith('review_')) {
+  if (type == 'new_submission') {
+    push(c, const CommitteePage());
+  } else if (type == 'new_report') {
+    push(c, const AdminReportsPage());
+  } else if (type.startsWith('review_')) {
     push(c, const StudioPage());
   } else if (type.startsWith('subscription_') || type == 'offer') {
     push(c, const SubscriptionPage());
@@ -29,6 +35,7 @@ class NotificationsPage extends StatefulWidget {
 class _NotificationsPageState extends State<NotificationsPage> {
   int _version = 0;
   static const _icons = {
+    'new_submission': Icons.fact_check_outlined, 'new_report': Icons.flag_outlined,
     'new_book': Icons.auto_stories_outlined, 'recommendation': Icons.recommend_outlined, 'offer': Icons.local_offer_outlined, 'app_update': Icons.system_update_outlined, 'announcement': Icons.campaign_outlined,
     'subscription_expiring': Icons.hourglass_bottom_rounded, 'subscription_expired': Icons.hourglass_empty_rounded, 'review_approve': Icons.task_alt_rounded, 'review_reject': Icons.block_rounded, 'review_revision_required': Icons.edit_note_rounded,
   };

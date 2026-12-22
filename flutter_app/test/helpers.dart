@@ -37,12 +37,12 @@ class TestEnv {
   final SharedPreferences prefs;
   final List<http.Request> log;
 
-  Widget wrap(Widget page) => MultiProvider(
+  Widget wrap(Widget page, {GlobalKey<NavigatorState>? nav}) => MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: settings), ChangeNotifierProvider.value(value: session), ChangeNotifierProvider(create: (_) => Purchases(session)), ChangeNotifierProvider(create: (_) => Downloads(repo, api, prefs)), ChangeNotifierProvider(create: (_) => PushService(session)),
       ],
       child: Consumer<AppSettings>(
-          builder: (_, s, _) => MaterialApp(
+          builder: (_, s, _) => MaterialApp(navigatorKey: nav,
               theme: kawnTheme(Brightness.light), darkTheme: kawnTheme(Brightness.dark), themeMode: s.themeMode, locale: s.locale, supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
               // ignore: deprecated_member_use
               localizationsDelegates: GlobalMaterialLocalizations.delegates, home: page)));
