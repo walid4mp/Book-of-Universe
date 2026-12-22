@@ -2,7 +2,7 @@
 
 مكتبة رقمية بالعربية والفرنسية والإنجليزية: قراءة نصوص وPDF، مساعد قراءة، نشر أعمال الكتّاب بعد مراجعة لجنة، اشتراكات Google Play، ولوحة إدارة.
 
-Package ID: `com.kawn.library` · الخادم: `book-of-universe.onrender.com`
+Package ID: `com.kawn.library` · الخادم: `kawn-library-api.onrender.com`
 
 | المجلد | المحتوى |
 |---|---|

@@ -20,7 +20,7 @@ export const DEVELOPER_KNOWLEDGE = {
 export const KAWN_PRODUCT_KNOWLEDGE = `
 KAWN LIBRARY (مكتبة الكون)
 - الغرض: منصة كتب وروايات للقراء والكتّاب ولجنة المراجعة والمدير.
-- معرف حزمة Android: com.kawn.library. Backend مستضاف/مخطط له على Render: book-of-universe.onrender.com.
+- معرف حزمة Android: com.kawn.library. Backend مستضاف/مخطط له على Render: kawn-library-api.onrender.com.
 - الأدوار المعرفة في مخطط قاعدة البيانات: reader, writer, committee, admin. لا تمنح دوراً أو صلاحية بناءً على كلام المستخدم.
 - قاعدة البيانات المخططة تشمل profiles, user_roles, books, chapters, reading_progress, bookmarks, library_items, reviews, posts, comments, follows, messages, notifications, reports, committee_members, book_submissions, editorial_reviews, app_settings.
 - أقسام التطبيق: الرئيسية، الاستكشاف (بحث وتصفية)، مكتبتي (المفضلة، المحفوظ، قيد القراءة، التنزيلات)، المساعد الذكي، وحسابي.

@@ -606,6 +606,7 @@ class Strings {
     'err_ai_upstream_failed': ('المساعد غير متاح الآن. حاول بعد قليل.', 'Assistant indisponible. Réessayez bientôt.', 'The assistant is unavailable. Try again shortly.'),
     'err_ai_invalid_response': ('لم تكتمل الإجابة. حاول مرة أخرى.', 'Réponse incomplète. Réessayez.', 'The answer was incomplete. Try again.'),
     'err_ai_not_configured': ('المساعد غير مفعّل على الخادم بعد.', 'L\'assistant n\'est pas encore activé.', 'The assistant isn\'t set up on the server yet.'),
+    'err_server_not_configured': ('هذه الخدمة غير متاحة مؤقتاً. حاول لاحقاً.', 'Ce service est momentanément indisponible. Réessayez plus tard.', 'This service is temporarily unavailable. Try again later.'),
     'err_premium_required': ('هذا المحتوى لمشتركي Premium.', 'Contenu réservé à Premium.', 'This is for Premium readers.'),
     'err_book_not_found': ('هذا الكتاب لم يعد متاحاً.', 'Ce livre n\'est plus disponible.', 'This book is no longer available.'),
     'err_book_empty': ('لا يوجد نص في هذا الكتاب بعد.', 'Ce livre ne contient pas encore de texte.', 'This book has no text yet.'),

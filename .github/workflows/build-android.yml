@@ -62,7 +62,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          BACKEND_URL: https://kawn-library-api.onrender.com
           GOOGLE_SIGN_IN: ${{ secrets.GOOGLE_SIGN_IN }}
           ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
           ADMOB_BANNER_ANDROID: ${{ secrets.ADMOB_BANNER_ANDROID }}

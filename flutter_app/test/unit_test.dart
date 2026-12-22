@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kawn_library/core/app_config.dart';
 import 'package:kawn_library/core/errors.dart';
 import 'package:kawn_library/core/strings.dart';
 import 'package:kawn_library/data/api.dart';
@@ -97,7 +98,9 @@ void main() {
   });
   test('links open only well-formed book ids', () {
     expect(bookIdFromLink(Uri.parse('com.kawn.library://book/$bookId')), bookId);
-    expect(bookIdFromLink(Uri.parse('https://book-of-universe.onrender.com/b/$bookId')), bookId);
+    expect(AppConfig.legalUrl('privacy', 'ar'), 'https://whsto.com/apps/kawn-library/privacy/');
+    expect(AppConfig.legalUrl('delete-account', 'fr'), 'https://whsto.com/fr/apps/kawn-library/delete-account/');
+    expect(bookIdFromLink(Uri.parse('https://kawn-library-api.onrender.com/b/$bookId')), bookId);
     expect(bookIdFromLink(Uri.parse('com.kawn.library://login-callback?code=1')), isNull);
     expect(bookIdFromLink(Uri.parse('https://x/b/../../etc')), isNull);
   });
