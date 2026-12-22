@@ -8,7 +8,7 @@ on:
         description: Where the tested bundle goes
         type: choice
         default: nowhere
-        options: [nowhere, github-draft, play-closed-draft, play-closed, play-production-draft]
+        options: [nowhere, github-draft, play-closed-draft, play-closed, play-production-draft, play-status]
 
 permissions:
   contents: read
@@ -18,7 +18,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Only reads what Google Play holds for this app.
+  play-status:
+    if: inputs.deliver == 'play-status'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: node flutter_app/store/publish.js status
+        env: { PLAY_SERVICE_ACCOUNT_JSON: '${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}' }
+
   backend:
+    if: inputs.deliver != 'play-status'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -28,6 +40,7 @@ jobs:
         working-directory: backend
 
   database:
+    if: inputs.deliver != 'play-status'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -41,6 +54,7 @@ jobs:
         env: { PGHOST: localhost, PGPORT: '5432', PGUSER: postgres }
 
   app:
+    if: inputs.deliver != 'play-status'
     runs-on: ubuntu-latest
     defaults:
       run: { working-directory: flutter_app }
@@ -216,6 +230,10 @@ jobs:
         with: { node-version: '22' }
       - uses: actions/download-artifact@v4
         with: { name: kawn-library-android, path: dist }
+      - name: The bundle carries the KAWN upload key
+        run: |
+          keytool -printcert -jarfile "$(find dist -name '*.aab')" | grep -q '56:BD:9D:47:66:22:93:D5:97:2B:13:9F:D0:04:49:8D:F6:89:26:9C:7B:45:08:F2:1C:EF:60:C6:87:14:98:EE' ||
+            { echo '::error::The bundle is not signed with the KAWN upload key: check the four ANDROID_KEY* secrets.'; exit 1; }
       - run: node flutter_app/store/publish.js "$(find dist -name '*.aab')" "$DELIVER"
         env:
           DELIVER: ${{ inputs.deliver }}
