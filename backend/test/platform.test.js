@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
+import { generate } from '../src/providers.js';
 import { createApp } from '../src/server.js';
 import { loadConfig } from '../src/config.js';
 
@@ -169,4 +170,22 @@ test('limits: oversized body => 413, malformed => 400, per-IP limit => 429', asy
   assert.equal((await fetch(`${u}/ai/explain`, { method: 'POST', headers: { authorization: 'Bearer good' }, body: '{bad' })).status, 400);
   const codes = []; for (let i = 0; i < 4; i += 1) codes.push((await fetch(`${u}/x`)).status);
   assert.equal(codes.at(-1), 429); assert.equal((await fetch(`${u}/health`)).status, 200); app.close(); app.closeAllConnections();
+});
+const reply = (text, status = 200) => ({ ok: status === 200, status, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) });
+const hang = (signal) => new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason)));
+test('AI: a silent model does not hold the reader up, and is cancelled once another answers', async () => {
+  let cancelled = false; const t = Date.now();
+  const out = await generate(cfg({ AI_HEDGE_MS: '30' }), { prompt: 'x' }, async (u, o) => {
+    if (String(u).includes('gemini-3.8')) { o.signal.addEventListener('abort', () => { cancelled = true; }); return hang(o.signal); }
+    return reply('answer');
+  });
+  assert.equal(out, 'answer'); assert.ok(cancelled); assert.ok(Date.now() - t < 2000);
+});
+test('AI: low thinking, dropped for a model that rejects it', async () => {
+  const sent = [];
+  const out = await generate(cfg(), { prompt: 'x' }, async (u, o) => { const g = JSON.parse(o.body).generationConfig; sent.push(g.thinkingConfig?.thinkingLevel); return g.thinkingConfig ? reply('', 400) : reply('ok'); });
+  assert.equal(out, 'ok'); assert.deepEqual(sent, ['LOW', undefined]);
+});
+test('AI: every model failing or empty gives one clear error', async () => {
+  let n = 0; await assert.rejects(generate(cfg(), { prompt: 'x' }, async () => (n++ % 2 ? reply('', 503) : reply(' '))), { message: 'ai_upstream_failed' }); assert.equal(n, cfg().geminiModels.length);
 });

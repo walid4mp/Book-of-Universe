@@ -16,6 +16,7 @@ export function loadConfig(env = process.env) {
     openaiBaseUrl: (env.OPENAI_COMPAT_BASE_URL || '').replace(/\/$/, ''),
     openaiModel: env.OPENAI_COMPAT_MODEL || '',
     aiTimeoutMs: Number(env.AI_TIMEOUT_MS || 45000),
+    aiHedgeMs: Number(env.AI_HEDGE_MS || 12000),
     webhookSecret: env.WEBHOOK_SECRET,
     playWebhookSecret: env.PLAY_WEBHOOK_SECRET || '',
     firebaseJson: env.FIREBASE_SERVICE_ACCOUNT_JSON || '',
