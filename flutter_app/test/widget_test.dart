@@ -250,4 +250,46 @@ void main() {
     await settle(t);
     expect(find.byType(CommitteePage), findsOneWidget);
   });
+
+  testWidgets('an AI answer can be reported, with its text attached', (t) async {
+    size(t, const Size(400, 900));
+    Map<String, dynamic>? sent;
+    final env = (await t.runAsync(() => testEnv(routes: {'rest/v1/reports': (r) {
+          sent = jsonDecode(r.body) as Map<String, dynamic>;
+          return null;
+        }})))!;
+    await t.pumpWidget(env.wrap(Scaffold(body: SingleChildScrollView(child: ChatBubble((mine: false, text: 'إجابة خاطئة ${'س' * 2000}'))))));
+    await settle(t);
+    await t.ensureVisible(find.byTooltip('إبلاغ'));
+    await t.tap(find.byTooltip('إبلاغ'));
+    await settle(t);
+    await t.tap(find.text('إرسال'));
+    await settle(t);
+    expect(sent!['target_type'], 'ai');
+    expect(sent!['reason'], contains('إجابة خاطئة'));
+    expect((sent!['reason'] as String).length, lessThanOrEqualTo(1000));
+  });
+
+  testWidgets('an administrator adds a category by its names alone', (t) async {
+    size(t, const Size(400, 1000));
+    Map<String, dynamic>? sent;
+    final env = (await t.runAsync(() => testEnv(roles: ['reader', 'admin'], routes: {'rest/v1/categories': (r) {
+          if (r.method == 'GET') return [categoryJson(1)];
+          final b = jsonDecode(r.body);
+          sent = Map<String, dynamic>.from(b is List ? b.first as Map : b as Map);
+          return null;
+        }})))!;
+    await t.pumpWidget(env.wrap(const AdminCategoriesPage()));
+    await settle(t);
+    await t.tap(find.text('إضافة'));
+    await settle(t);
+    final fields = find.byType(TextField);
+    await t.enterText(fields.at(0), 'الأطفال');
+    await t.enterText(fields.at(1), 'Jeunesse');
+    await t.enterText(fields.at(2), 'Children');
+    await t.tap(find.text('حفظ'));
+    await settle(t);
+    expect(sent!['name_ar'], 'الأطفال');
+    expect(sent!['slug'], startsWith('children-'));
+  });
 }

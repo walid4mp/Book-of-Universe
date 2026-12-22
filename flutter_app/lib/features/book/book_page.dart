@@ -194,7 +194,8 @@ class _DownloadButton extends StatelessWidget {
   }
 }
 
-Future<void> reportDialog(BuildContext context, String type, String id) async {
+/// [quote] is attached for reports about text that is stored nowhere, such as an AI answer.
+Future<void> reportDialog(BuildContext context, String type, String id, {String quote = ''}) async {
   const reasons = ['copyright', 'offensive', 'spam', 'wrong_info', 'other'];
   final details = TextEditingController();
   var reason = reasons.first;
@@ -210,7 +211,7 @@ Future<void> reportDialog(BuildContext context, String type, String id) async {
                     TextField(controller: details, maxLines: 3, maxLength: 800, decoration: InputDecoration(labelText: context.t('details_optional'))),
                   ])),
                   actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(context.t('cancel'))), FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(context.t('send')))])));
-  final text = details.text.trim();
+  final text = [details.text.trim(), if (quote.isNotEmpty) '«${quote.trim()}»'].where((x) => x.isNotEmpty).join('\n').characters.take(900).toString();
   if (ok == true && context.mounted) await guard(context, () => context.session.repo.report(type, id, text.isEmpty ? reason : '$reason: $text'), success: context.t('report_sent'));
 }
 

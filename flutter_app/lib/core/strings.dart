@@ -101,7 +101,7 @@ class Strings {
     // الرئيسية والاستكشاف
     'home': ('الرئيسية', 'Accueil', 'Home'),
     'explore': ('استكشاف', 'Explorer', 'Explore'),
-    'my_library': ('مكتبتي', 'Ma bibliothèque', 'My library'),
+    'my_library': ('مكتبتي', 'Mes livres', 'My library'),
     'assistant': ('المساعد', 'Assistant', 'Assistant'),
     'account': ('حسابي', 'Compte', 'Account'),
     'good_morning': ('صباح الخير', 'Bonjour', 'Good morning'),
@@ -547,6 +547,7 @@ class Strings {
     'no_reports': ('لا توجد بلاغات', 'Aucun signalement', 'No reports'),
     'target_book': ('كتاب', 'Livre', 'Book'),
     'target_review': ('رأي', 'Avis', 'Review'),
+    'target_ai': ('إجابة المساعد', 'Réponse de l\'assistant', 'Assistant answer'),
     'target_user': ('مستخدم', 'Utilisateur', 'User'),
     'target_post': ('منشور', 'Publication', 'Post'),
     'target_comment': ('تعليق', 'Commentaire', 'Comment'),

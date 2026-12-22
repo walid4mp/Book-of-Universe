@@ -5,6 +5,7 @@ import '../../core/ui.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../billing/subscription_page.dart';
+import '../book/book_page.dart' show reportDialog;
 import '../reader/reader_common.dart' show copyText;
 
 typedef ChatTurn = ({bool mine, String text});
@@ -44,9 +45,20 @@ class ChatBubble extends StatelessWidget {
             decoration: BoxDecoration(color: turn.mine ? s.primary : s.surfaceContainer, borderRadius: BorderRadius.circular(Kawn.radius)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SelectableText.rich(TextSpan(children: turn.mine ? [TextSpan(text: turn.text)] : markdownSpans(turn.text)), style: TextStyle(color: turn.mine ? s.onPrimary : s.onSurface, height: 1.6)),
-              if (!turn.mine) IconButton(tooltip: context.t('copy'), visualDensity: VisualDensity.compact, icon: const Icon(Icons.copy_rounded, size: 18), onPressed: () => copyText(context, turn.text)),
+              if (!turn.mine) AnswerActions(turn.text),
             ])));
   }
+}
+
+/// Copy and report, shown under every AI answer.
+class AnswerActions extends StatelessWidget {
+  const AnswerActions(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(tooltip: context.t('copy'), visualDensity: VisualDensity.compact, icon: const Icon(Icons.copy_rounded, size: 18), onPressed: () => copyText(context, text)),
+        IconButton(tooltip: context.t('report'), visualDensity: VisualDensity.compact, icon: const Icon(Icons.flag_outlined, size: 18), onPressed: () => reportDialog(context, 'ai', context.session.repo.uid, quote: text)),
+      ]);
 }
 
 /// Failed request with the right way out: upgrade when the quota ran out, retry otherwise.

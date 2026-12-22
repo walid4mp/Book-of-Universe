@@ -7,8 +7,9 @@ insert into chapters(book_id,title,content,position) values('10000000-0000-0000-
 select submit_book_for_review('10000000-0000-0000-0000-0000000000f8','ملاحظة');
 select ok((select count(*)=0 from my_notifications() where type='new_submission'),'the author is not told about their own work');
 insert into reports(reporter_id,target_type,target_id,reason) values(auth.uid(),'book','10000000-0000-0000-0000-0000000000f8','سبب البلاغ');
+insert into reports(reporter_id,target_type,target_id,reason) values(auth.uid(),'ai',auth.uid(),'offensive: نص');
 select as_user('7'); select ok((select count(*)=1 from my_notifications() where type='new_submission' and title='رواية'),'admin told of a submission');
-select ok((select count(*)=1 from my_notifications() where type='new_report'),'admin told of a report');
+select ok((select count(*)=2 from my_notifications() where type='new_report'),'admin told of reports, AI answers included');
 select as_user('9'); select ok((select count(*)=1 from my_notifications() where type='new_submission'),'committee told of a submission');
 select ok((select count(*)=0 from my_notifications() where type='new_report'),'reports stay with admins');
 select denied('select notify_team()','direct call');
