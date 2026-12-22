@@ -30,7 +30,7 @@ ThemeData kawnTheme(Brightness b) {
     outlineVariant: dark ? const Color(0xFF333A4D) : const Color(0xFFD5D9E5),
   );
   final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: 'Plex', scaffoldBackgroundColor: scheme.surface);
-  TextStyle kufi(TextStyle? s, double size) => s!.copyWith(fontFamily: 'Kufi', fontSize: size, fontWeight: FontWeight.w600, height: 1.35, letterSpacing: 0);
+  TextStyle kufi(TextStyle? s, double size) => s!.copyWith(fontFamily: 'Kufi', fontSize: size, fontWeight: FontWeight.w600, height: 1.35, letterSpacing: 0, wordSpacing: size * .12); // Reem Kufi's own word space is too tight for Latin
   final t = base.textTheme;
   final text = t.copyWith(
     displaySmall: kufi(t.displaySmall, 34), headlineMedium: kufi(t.headlineMedium, 28), headlineSmall: kufi(t.headlineSmall, 23), titleLarge: kufi(t.titleLarge, 20),

@@ -191,12 +191,15 @@ class _LoaderState<T> extends State<Loader<T>> {
 
 /// Paginated list with infinite scroll. Give it a new key to restart with other criteria.
 class PagedList<T> extends StatefulWidget {
-  const PagedList({super.key, required this.load, required this.item, required this.empty, this.pageSize = 20, this.header});
+  const PagedList({super.key, required this.load, required this.item, required this.empty, this.pageSize = 20, this.header, this.pairWhenWide = false});
   final Future<List<T>> Function(int offset) load;
   final Widget Function(BuildContext, T, VoidCallback reload) item;
   final Widget empty;
   final int pageSize;
   final Widget? header;
+
+  /// Two items per row on tablets.
+  final bool pairWhenWide;
   @override
   State<PagedList<T>> createState() => _PagedListState<T>();
 }
@@ -259,14 +262,20 @@ class _PagedListState<T> extends State<PagedList<T>> {
             if (n.metrics.extentAfter < 500 && _error == null) _more();
             return false;
           },
-          child: ListView.builder(
+          child: LayoutBuilder(builder: (_, box) {
+            final per = widget.pairWhenWide && box.maxWidth >= 720 ? 2 : 1, rows = (_items.length + per - 1) ~/ per;
+            return ListView.builder(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: _items.length + 1,
+              itemCount: rows + 1,
               itemBuilder: (c, i) {
-                if (i < _items.length) return widget.item(c, _items[i], _reload);
+                if (i < rows) {
+                  if (per == 1) return widget.item(c, _items[i], _reload);
+                  return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (var k = i * per; k < (i + 1) * per; k++) Expanded(child: k < _items.length ? widget.item(c, _items[k], _reload) : const SizedBox())]);
+                }
                 if (_error != null) return Padding(padding: const EdgeInsets.all(12), child: Center(child: TextButton(onPressed: _more, child: Text('${c.t(errorKey(_error!))} ${c.t('retry')}'))));
                 return _done ? const SizedBox(height: 24) : const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()));
-              }));
+              });
+          }));
     }
     final list = RefreshIndicator(onRefresh: _reload, child: body);
     return widget.header == null ? list : Column(children: [widget.header!, Expanded(child: list)]);
@@ -315,7 +324,7 @@ class BookCover extends StatelessWidget {
       Padding(
           padding: EdgeInsets.all(width * .1),
           child: Text(book.title, maxLines: 3, overflow: TextOverflow.ellipsis, textScaler: TextScaler.noScaling, textDirection: book.language == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-              style: TextStyle(fontFamily: 'Kufi', color: Colors.white, fontSize: width * .125, height: 1.3, fontWeight: FontWeight.w600))),
+              style: TextStyle(fontFamily: 'Kufi', color: Colors.white, fontSize: width * .125, wordSpacing: width * .015, height: 1.3, fontWeight: FontWeight.w600))),
     ]);
     final url = book.coverUrl;
     Widget cover = SizedBox(
@@ -368,10 +377,10 @@ class BookTile extends StatelessWidget {
               const SizedBox(width: 14),
               Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(book.title, style: th.textTheme.titleSmall!.copyWith(fontSize: 16), maxLines: 2, overflow: TextOverflow.ellipsis),
+                BookTitle(book, style: th.textTheme.titleSmall!.copyWith(fontSize: 16), maxLines: 2),
                 if (book.authorName.isNotEmpty) Text(book.authorName, style: th.textTheme.bodySmall!.copyWith(color: th.colorScheme.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 4),
-                Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [RatingLabel(book), if (!book.isFree) const PremiumTag(), if (book.isPdf) Text('PDF', style: th.textTheme.labelMedium!.copyWith(color: th.colorScheme.onSurfaceVariant))]),
+                Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [if (book.ratingCount > 0) RatingLabel(book), if (!book.isFree) const PremiumTag(), if (book.isPdf) Text('PDF', style: th.textTheme.labelMedium!.copyWith(color: th.colorScheme.onSurfaceVariant))]),
                 ?below,
               ])),
               ?trailing,
@@ -422,7 +431,22 @@ class BrandMark extends StatelessWidget {
   Widget build(BuildContext context) => ExcludeSemantics(child: Image.asset('assets/brand/mark.png', width: size, height: size, cacheWidth: (size * 3).round()));
 }
 
-String shortDate(BuildContext c, DateTime? d) => d == null ? '' : MaterialLocalizations.of(c).formatMediumDate(d);
+/// Arabic dates come with ٠-٩ while every other number in the app uses 0-9.
+String _digits(String s) => s.replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x660}');
+String shortDate(BuildContext c, DateTime? d) => d == null ? '' : _digits(MaterialLocalizations.of(c).formatMediumDate(d));
+String shortMonthDay(BuildContext c, DateTime d) => _digits(MaterialLocalizations.of(c).formatShortMonthDay(d));
+
+/// A title in its own language's direction, aligned with the interface around it.
+class BookTitle extends StatelessWidget {
+  const BookTitle(this.book, {super.key, this.style, this.maxLines});
+  final Book book;
+  final TextStyle? style;
+  final int? maxLines;
+  @override
+  Widget build(BuildContext context) => Text(book.title,
+      style: style, maxLines: maxLines, overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      textDirection: book.language == 'ar' ? TextDirection.rtl : TextDirection.ltr, textAlign: Directionality.of(context) == TextDirection.rtl ? TextAlign.right : TextAlign.left);
+}
 
 extension SessionX on BuildContext {
   Session get session => read<Session>();

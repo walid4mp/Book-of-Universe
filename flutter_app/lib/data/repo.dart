@@ -34,7 +34,7 @@ class Repo {
   }
 
   Future<List<Category>> categories({bool all = false}) async {
-    final rows = _list(await db.from('categories').select().order('sort_order'), Category.fromJson);
+    final rows = _list(await db.from('categories').select().order('sort_order', ascending: true), Category.fromJson);
     return all ? rows : rows.where((c) => c.isActive).toList();
   }
 

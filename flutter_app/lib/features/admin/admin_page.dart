@@ -101,13 +101,12 @@ class _DayBarsState extends State<DayBars> {
     final th = Theme.of(context), rows = widget.rows;
     if (rows.isEmpty) return const SizedBox.shrink();
     final max = rows.map((r) => r.value).reduce((a, b) => a > b ? a : b), total = rows.fold(0, (a, r) => a + r.value);
-    final fmt = MaterialLocalizations.of(context);
     final sel = _sel == null ? null : rows[_sel!];
     return Padding(
         padding: const EdgeInsets.fromLTRB(Kawn.gap, 24, Kawn.gap, 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(widget.title, style: th.textTheme.titleMedium),
-          Text(sel == null ? context.t('total_n', {'n': '$total'}) : '${fmt.formatMediumDate(sel.day)}: ${sel.value}', style: th.textTheme.bodySmall!.copyWith(color: th.colorScheme.onSurfaceVariant)),
+          Text(sel == null ? context.t('total_n', {'n': '$total'}) : '${shortDate(context, sel.day)}: ${sel.value}', style: th.textTheme.bodySmall!.copyWith(color: th.colorScheme.onSurfaceVariant)),
           const SizedBox(height: 10),
           SizedBox(
               height: 120,
@@ -115,7 +114,7 @@ class _DayBarsState extends State<DayBars> {
                 for (var i = 0; i < rows.length; i++)
                   Expanded(
                       child: Semantics(
-                          label: '${fmt.formatMediumDate(rows[i].day)}: ${rows[i].value}', button: true, excludeSemantics: true,
+                          label: '${shortDate(context, rows[i].day)}: ${rows[i].value}', button: true, excludeSemantics: true,
                           child: GestureDetector(
                               behavior: HitTestBehavior.opaque, onTap: () => setState(() => _sel = _sel == i ? null : i),
                               child: Align(
@@ -123,7 +122,7 @@ class _DayBarsState extends State<DayBars> {
                                   child: Container(margin: const EdgeInsets.symmetric(horizontal: 2), height: rows[i].value == 0 ? 2 : 4 + 112 * rows[i].value / max, decoration: BoxDecoration(color: rows[i].value == 0 ? th.colorScheme.outlineVariant : th.colorScheme.primary.withValues(alpha: _sel == null || _sel == i ? 1 : .4), borderRadius: const BorderRadius.vertical(top: Radius.circular(4)))))))),
               ])),
           const SizedBox(height: 4),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (final r in [rows.first, rows.last]) Text(fmt.formatShortMonthDay(r.day), style: th.textTheme.labelSmall)]),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (final r in [rows.first, rows.last]) Text(shortMonthDay(context, r.day), style: th.textTheme.labelSmall)]),
         ]));
   }
 }

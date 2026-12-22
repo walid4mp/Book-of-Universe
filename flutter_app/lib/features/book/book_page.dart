@@ -123,7 +123,7 @@ class _BookPageState extends State<BookPage> {
                       const SizedBox(width: 18),
                       Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(b.title, style: th.textTheme.headlineSmall),
+                        BookTitle(b, style: th.textTheme.headlineSmall),
                         if (b.authorName.isNotEmpty)
                           InkWell(onTap: () => push(context, AuthorPage(book: b)), child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(b.authorName, style: th.textTheme.titleSmall!.copyWith(color: th.colorScheme.primary)))),
                         Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [RatingLabel(b), if (b.ratingCount > 0) Text('(${b.ratingCount})', style: th.textTheme.bodySmall), b.isFree ? Text(context.t('free'), style: th.textTheme.labelMedium) : const PremiumTag()]),

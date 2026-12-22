@@ -114,6 +114,7 @@ class _ExplorePageState extends State<ExplorePage> {
                     itemBuilder: (_, i) => ChoiceChip(label: Text(_cats[i].name(lang)), selected: _f.category == _cats[i].id, onSelected: (on) => _set(_f.copyWith(category: () => on ? _cats[i].id : null))))),
           Expanded(
               child: PagedList<Book>(
+                  pairWhenWide: true,
                   key: ValueKey((_f.query, _f.category, _f.language, _f.free, _f.format, _f.sort)), load: (o) => context.session.repo.search(_f, offset: o), item: (c, b, _) => BookTile(b, onTap: () => push(c, BookPage(book: b))),
                   empty: StateMessage(icon: Icons.search_off_rounded, title: context.t('no_results'), body: context.t('no_results_body'), action: _f.activeCount > 0 || _f.query.isNotEmpty ? context.t('clear_filters') : null, onAction: () {
                     _text.clear();

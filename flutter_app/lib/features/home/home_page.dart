@@ -43,7 +43,7 @@ class HomePage extends StatelessWidget {
                       Padding(padding: const EdgeInsets.symmetric(horizontal: Kawn.gap), child: SearchLaunch(onTap: () => onExplore(const SearchFilter(), focus: true))),
                       if (r.stale) Padding(padding: const EdgeInsets.fromLTRB(Kawn.gap, 12, Kawn.gap, 0), child: Row(children: [const Icon(Icons.wifi_off_rounded, size: 18), const SizedBox(width: 8), Expanded(child: Text(c.t('offline_copy'), style: th.textTheme.bodySmall))])),
                       if (f.reading.isNotEmpty) ...[SectionTitle(c.t('continue_reading')), for (final x in f.reading.take(2)) ContinueCard(x)],
-                      if (hero != null) ...[SectionTitle(c.t('featured')), FeaturedCard(hero)],
+                      if (hero != null) ...[const SizedBox(height: 28), FeaturedCard(hero)],
                       if (f.isEmpty) SizedBox(height: 340, child: StateMessage(icon: Icons.auto_stories_outlined, title: c.t('catalog_empty'), body: c.t('catalog_empty_body'))),
                       _shelf(c, 'featured_more', f.sections['featured']!.skip(1).toList(), null),
                       _shelf(c, 'recommended', f.sections['recommended']!, null),
@@ -95,7 +95,7 @@ class BookShelf extends StatelessWidget {
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               BookCover(b, width: w, hero: '$id${b.id}'),
                               const SizedBox(height: 8),
-                              Text(b.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: th.textTheme.titleSmall),
+                              BookTitle(b, maxLines: 1, style: th.textTheme.titleSmall),
                               Text(b.authorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: th.textTheme.bodySmall!.copyWith(color: th.colorScheme.onSurfaceVariant)),
                               Row(children: [RatingLabel(b), if (b.ratingCount > 0 && !b.isFree) const SizedBox(width: 8), if (!b.isFree) const Flexible(child: PremiumTag())]),
                             ]))));
@@ -155,7 +155,7 @@ class FeaturedCard extends StatelessWidget {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(context.t(label), style: th.textTheme.labelLarge!.copyWith(color: Kawn.vermilionLight)),
                         const SizedBox(height: 4),
-                        Text(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: th.textTheme.headlineSmall!.copyWith(color: Colors.white)),
+                        BookTitle(book, maxLines: 2, style: th.textTheme.headlineSmall!.copyWith(color: Colors.white)),
                         Text(book.authorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: th.textTheme.bodyMedium!.copyWith(color: Colors.white.withValues(alpha: .85))),
                         const SizedBox(height: 8),
                         Text(book.description, maxLines: 3, overflow: TextOverflow.ellipsis, style: th.textTheme.bodySmall!.copyWith(color: Colors.white.withValues(alpha: .8))),

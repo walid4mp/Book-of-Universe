@@ -109,7 +109,6 @@ class Strings {
     'notifications': ('الإشعارات', 'Notifications', 'Notifications'),
     'offline_copy': ('لا يوجد اتصال. تعرض الشاشة آخر نسخة محفوظة.', 'Hors ligne : dernière version enregistrée.', 'You\'re offline. Showing the last saved copy.'),
     'continue_reading': ('متابعة القراءة', 'Reprendre la lecture', 'Continue reading'),
-    'featured': ('كتاب مميز', 'À la une', 'Featured'),
     'featured_more': ('مختارات المكتبة', 'Notre sélection', 'Our selection'),
     'featured_book': ('كتاب مميز', 'Livre à la une', 'Featured book'),
     'book_of_week': ('كتاب الأسبوع', 'Livre de la semaine', 'Book of the week'),
