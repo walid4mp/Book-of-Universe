@@ -7,7 +7,7 @@ adb logcat -c
 check() {
   adb exec-out screencap -p > "smoke/$1.png"
   adb logcat -d > "smoke/$1.log"
-  if grep -E "FATAL EXCEPTION|E/flutter|E flutter" "smoke/$1.log"; then echo "::error::Errors after $1"; exit 1; fi
+  if grep -E "FATAL EXCEPTION|E/flutter|E flutter" "smoke/$1.log"; then grep -E "AndroidRuntime|flutter" "smoke/$1.log" | cut -c1-300 | head -80; echo "::error::Errors after $1"; exit 1; fi
   adb shell pidof $PKG > /dev/null || { echo "::error::The app is not running after $1"; exit 1; }
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
   echo "$1 shows:"; adb exec-out cat /sdcard/ui.xml | grep -oE '(text|content-desc|hint)="[^"]+"' | sort -u | head -20 || true
