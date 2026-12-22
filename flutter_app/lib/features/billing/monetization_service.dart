@@ -1,38 +1,56 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:in_app_purchase/in_app_purchase.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../core/app_config.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart' show ReplacementMode;
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import '../../core/errors.dart';
+import '../../data/api.dart';
+import '../../data/models.dart';
 
+/// Google Play billing. A purchase unlocks nothing until the backend has verified it with Google.
 class MonetizationService {
-  final _store = InAppPurchase.instance;
-  String? get _token => Supabase.instance.client.auth.currentSession?.accessToken;
-  Map<String, String> get _headers => {'content-type': 'application/json', if (_token != null) 'authorization': 'Bearer $_token'};
-  Future<Map<String, dynamic>> loadConfig() async {
-    final r = await http.get(Uri.parse('${AppConfig.backendUrl}/monetization/config')).timeout(const Duration(seconds: 20));
-    if (r.statusCode != 200) throw Exception('تعذر تحميل باقات الاشتراك والإعلانات.');
-    return jsonDecode(r.body) as Map<String, dynamic>;
-  }
-  Future<Map<String, dynamic>> loadEntitlement() async {
-    if (_token == null) throw Exception('سجّل الدخول أولاً.');
-    final r = await http.get(Uri.parse('${AppConfig.backendUrl}/billing/me'), headers: _headers).timeout(const Duration(seconds: 20));
-    if (r.statusCode != 200) throw Exception('تعذر التحقق من اشتراكك.');
-    return jsonDecode(r.body) as Map<String, dynamic>;
-  }
-  Future<ProductDetailsResponse> products(Set<String> ids) => _store.queryProductDetails(ids);
-  Future<void> buy(ProductDetails product) async {
-    if (!await _store.isAvailable()) throw Exception('متجر Google Play غير متاح على هذا الجهاز.');
-    await _store.buyNonConsumable(purchaseParam: PurchaseParam(productDetails: product));
-  }
-  Future<void> verify(PurchaseDetails purchase) async {
-    if (_token == null) throw Exception('انتهت الجلسة؛ سجّل الدخول مجدداً.');
-    final token = purchase.verificationData.serverVerificationData;
-    final r = await http.post(Uri.parse('${AppConfig.backendUrl}/billing/google-play/verify'), headers: _headers,
-      body: jsonEncode({'productId': purchase.productID, 'purchaseToken': token})).timeout(const Duration(seconds: 30));
-    if (r.statusCode != 200) {
-      final data = jsonDecode(r.body) as Map<String, dynamic>;
-      throw Exception(data['error'] == 'billing_not_configured' ? 'التحقق من Google Play لم يُفعّل على الخادم بعد.' : 'تعذر التحقق من عملية الشراء (${data['error'] ?? r.statusCode}).');
+  MonetizationService(this._api, this._userId);
+  final Api _api;
+  final String? Function() _userId;
+  InAppPurchase get _store => InAppPurchase.instance;
+
+  Future<Json> loadConfig() => _api.call('GET', '/monetization/config');
+  Future<Json> loadEntitlement() => _api.call('GET', '/billing/me');
+  Stream<List<PurchaseDetails>> get purchases => _store.purchaseStream;
+
+  /// Products published in Google Play, by id. Empty when the store is unavailable.
+  Future<Map<String, ProductDetails>> products(Set<String> ids) async {
+    // A device without Play services may never answer.
+    const wait = Duration(seconds: 8);
+    if (ids.isEmpty || !await _store.isAvailable().timeout(wait, onTimeout: () => false)) return const {};
+    final r = await _store.queryProductDetails(ids).timeout(wait);
+    final out = <String, ProductDetails>{};
+    // Play lists every offer of a subscription; keep the first, which is the base plan's default offer.
+    for (final p in r.productDetails) {
+      out.putIfAbsent(p.id, () => p);
     }
-    if (purchase.pendingCompletePurchase) await _store.completePurchase(purchase);
+    return out;
+  }
+
+  /// [replacing] is the product the reader already pays for: Play then switches plans instead of charging twice.
+  Future<void> buy(ProductDetails product, {String? replacing}) async {
+    if (!await _store.isAvailable()) throw const AppError('store_unavailable');
+    ChangeSubscriptionParam? change;
+    if (replacing != null && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      final past = await _store.getPlatformAddition<InAppPurchaseAndroidPlatformAddition>().queryPastPurchases();
+      final old = past.pastPurchases.where((p) => p.productID == replacing).firstOrNull;
+      // Bought with another Google account: buying again here would charge the reader twice.
+      if (old == null) throw const AppError('other_store_account');
+      change = ChangeSubscriptionParam(oldPurchaseDetails: old, replacementMode: ReplacementMode.withTimeProration);
+    }
+    // The account id is sent (obfuscated field) so the backend can reject a token bound to another account.
+    final param = GooglePlayPurchaseParam(productDetails: product, applicationUserName: _userId(), changeSubscriptionParam: change, offerToken: product is GooglePlayProductDetails ? product.offerToken : null);
+    if (!await _store.buyNonConsumable(purchaseParam: param)) throw const AppError('store_unavailable');
+  }
+
+  Future<void> restore() => _store.restorePurchases(applicationUserName: _userId());
+
+  Future<void> verify(PurchaseDetails p) async {
+    await _api.call('POST', '/billing/google-play/verify', body: {'productId': p.productID, 'purchaseToken': p.verificationData.serverVerificationData});
+    if (p.pendingCompletePurchase) await _store.completePurchase(p);
   }
 }
