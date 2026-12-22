@@ -24,7 +24,7 @@ flutter run --dart-define-from-file=../.env                 # انسخ .env.exam
 ## إعداد الإنتاج
 
 **1. Supabase**
-- مشروع جديد: شغّل `supabase/migrations/` بالترتيب. المشروع الحالي مُحدَّث حتى `0006`؛ ونسخة ما قبل التحديث في المخطط الخاص `kawn_backup`.
+- مشروع جديد: شغّل `supabase/migrations/` بالترتيب. المشروع الحالي مُحدَّث حتى `0007`؛ ونسخة ما قبل التحديث في المخطط الخاص `kawn_backup`.
 - المدير الأول: سجّل حسابك في التطبيق ثم نفّذ في SQL Editor: `select bootstrap_first_admin('بريدك');` (تعمل مرة واحدة ولا تُستدعى من التطبيق).
 - Authentication ← URL Configuration ← Redirect URLs: أضف `com.kawn.library://login-callback`. دونها لا يعود تأكيد البريد واستعادة كلمة المرور إلى التطبيق.
 - فعّل تأكيد البريد وLeaked password protection، واضبط SMTP خاصاً بك (المدمج محدود الإرسال).
