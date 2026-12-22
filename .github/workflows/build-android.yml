@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }} # a push must not stop a delivery
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.deliver }} # neither a push nor a status check may stop a delivery
   cancel-in-progress: true
 
 jobs:
