@@ -239,6 +239,8 @@ export function createApp(cfg, fetchFn = fetch) {
       const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress;
       if (path !== '/health' && !path.startsWith('/webhooks/') && ipLimited(ip)) throw fail(429, 'rate_limited');
       const key = `${req.method} ${path}`;
+      // Without its keys the server still publishes the legal pages; everything else says so plainly.
+      if (cfg.missing?.some((k) => k !== 'GEMINI_API_KEY') && path !== '/health' && !(req.method === 'GET' && LEGAL.includes(path.slice(1)))) throw fail(503, 'server_not_configured');
       if (Object.hasOwn(routes, key)) return await routes[key](req, res, url);
       let m;
       if (req.method === 'GET' && LEGAL.includes(path.slice(1))) return html(res, 200, legalPage(path.slice(1), url.searchParams.get('lang'), cfg));
@@ -262,11 +264,11 @@ export function createApp(cfg, fetchFn = fetch) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const cfg = loadConfig();
-  if (cfg.missing.length) { console.error('Missing env vars:', cfg.missing.join(', ')); process.exit(1); }
+  if (cfg.missing.length) console.error('Missing env vars, some or all features are off:', cfg.missing.join(', '));
   const app = createApp(cfg);
   app.listen(cfg.port, () => console.log('listening on', cfg.port));
   // Dedupe keys in the database make this safe across restarts and multiple instances.
   const daily = () => app.db.admin.rpc('enqueue_daily_notifications').catch((e) => console.warn('daily job failed:', e.message));
-  setTimeout(daily, 30000).unref(); setInterval(daily, 6 * 3600e3).unref();
+  if (!cfg.missing.length) { setTimeout(daily, 30000).unref(); setInterval(daily, 6 * 3600e3).unref(); }
   process.on('SIGTERM', () => { app.close(() => process.exit(0)); setTimeout(() => process.exit(0), 10000).unref(); });
 }
