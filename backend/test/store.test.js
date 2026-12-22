@@ -28,7 +28,7 @@ test('store texts and pictures fit the limits of Google Play', () => { for (cons
 test('Play: the bundle, three listings and a draft closed-test release are saved together', async () => {
   const p = play(); assert.equal(await run(p), 120);
   assert.equal(p.calls.filter((c) => /PUT .*listings/.test(c.step)).length, 3);
-  assert.equal(p.calls.filter((c) => c.upload).length, 1 + 3 * 8);
+  assert.equal(p.calls.filter((c) => c.upload).length, 1 + 3 * 9);
   const release = JSON.parse(p.calls.find((c) => c.step === 'PUT /e1/tracks/alpha').body).releases[0];
   assert.equal(release.status, 'draft'); assert.deepEqual(release.versionCodes, ['120']);
   const steps = p.calls.map((c) => c.step); assert.equal(steps.indexOf('POST /e1:commit'), steps.indexOf('POST /e1:validate') + 1);
