@@ -177,7 +177,7 @@ class _ExpandableState extends State<_Expandable> {
   bool _open = false;
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AnimatedSize(duration: const Duration(milliseconds: 200), alignment: Alignment.topCenter, child: Text(widget.text, maxLines: _open ? null : 5, overflow: _open ? null : TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyLarge)),
+        AnimatedSize(duration: const Duration(milliseconds: 200), alignment: Alignment.topCenter, child: Text(widget.text, textDirection: directionOf(widget.text), textAlign: startOf(context), maxLines: _open ? null : 5, overflow: _open ? null : TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyLarge)),
         if (widget.text.length > 260) TextButton(onPressed: () => setState(() => _open = !_open), child: Text(context.t(_open ? 'show_less' : 'show_more'))),
       ]);
 }
@@ -290,7 +290,7 @@ class _ReviewsState extends State<Reviews> {
                   const SizedBox(width: 8),
                   Flexible(child: Text(shortDate(context, r.createdAt), style: th.textTheme.bodySmall!.copyWith(color: th.colorScheme.onSurfaceVariant)))
                 ]),
-                if (r.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(r.body)),
+                if (r.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(r.body, textDirection: directionOf(r.body), textAlign: startOf(context))),
                 if (r.hidden) Text(context.t('hidden_by_admin'), style: TextStyle(color: th.colorScheme.error)),
               ])),
               PopupMenuButton<String>(

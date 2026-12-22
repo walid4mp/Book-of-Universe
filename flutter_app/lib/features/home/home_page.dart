@@ -158,7 +158,7 @@ class FeaturedCard extends StatelessWidget {
                         BookTitle(book, maxLines: 2, style: th.textTheme.headlineSmall!.copyWith(color: Colors.white)),
                         Text(book.authorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: th.textTheme.bodyMedium!.copyWith(color: Colors.white.withValues(alpha: .85))),
                         const SizedBox(height: 8),
-                        Text(book.description, maxLines: 3, overflow: TextOverflow.ellipsis, style: th.textTheme.bodySmall!.copyWith(color: Colors.white.withValues(alpha: .8))),
+                        Text(book.description, textDirection: directionOf(book.description), textAlign: startOf(context), maxLines: 3, overflow: TextOverflow.ellipsis, style: th.textTheme.bodySmall!.copyWith(color: Colors.white.withValues(alpha: .8))),
                       ])),
                     ])))));
   }

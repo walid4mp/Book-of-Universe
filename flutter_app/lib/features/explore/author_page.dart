@@ -26,7 +26,7 @@ class AuthorPage extends StatelessWidget {
                     Avatar(name: book.authorName, url: d.photo, size: 92),
                     const SizedBox(height: 12),
                     Text(book.authorName, style: Theme.of(c).textTheme.headlineSmall, textAlign: TextAlign.center),
-                    if (d.bio.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0), child: Text(d.bio, textAlign: TextAlign.center)),
+                    if (d.bio.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0), child: Text(d.bio, textDirection: directionOf(d.bio), textAlign: TextAlign.center)),
                     if (!catalog && book.authorId != repo.uid)
                       Padding(padding: const EdgeInsets.only(top: 14), child: BusyButton(outlined: d.follows, icon: d.follows ? Icons.check_rounded : Icons.person_add_alt_rounded, label: c.t(d.follows ? 'following' : 'follow'), onPressed: () async {
                         if (await guard(c, () => repo.setFollowing(book.authorId, !d.follows))) await reload();

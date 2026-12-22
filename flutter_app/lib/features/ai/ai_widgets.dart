@@ -45,7 +45,7 @@ class ChatBubble extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(color: turn.mine ? s.primary : s.surfaceContainer, borderRadius: BorderRadius.circular(Kawn.radius)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SelectableText.rich(TextSpan(children: turn.mine ? [TextSpan(text: turn.text)] : markdownSpans(turn.text)), style: TextStyle(color: turn.mine ? s.onPrimary : s.onSurface, height: 1.6)),
+              SelectableText.rich(TextSpan(children: turn.mine ? [TextSpan(text: turn.text)] : markdownSpans(turn.text)), textDirection: directionOf(turn.text), textAlign: startOf(context), style: TextStyle(color: turn.mine ? s.onPrimary : s.onSurface, height: 1.6)),
               if (!turn.mine) AnswerActions(turn.text),
             ])));
   }

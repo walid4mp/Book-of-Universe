@@ -1,10 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show TextDirection;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kawn_library/core/widgets.dart';
 import 'package:kawn_library/core/app_config.dart';
-import 'package:kawn_library/core/errors.dart';
 import 'package:kawn_library/core/strings.dart';
 import 'package:kawn_library/data/api.dart';
 import 'package:kawn_library/features/account/account_page.dart' show imageType;
@@ -143,5 +144,11 @@ void main() {
     await paid.session.refreshEntitlement();
     expect([free.session.isPremium, free.session.showAds], [false, true]);
     expect([paid.session.isPremium, paid.session.showAds], [true, false]);
+  });
+
+  test('text keeps its own direction in any interface language', () {
+    expect(directionOf('«تجد سلمى رسالة.»'), TextDirection.rtl);
+    expect(directionOf('12. Été à Alger'), TextDirection.ltr);
+    expect(directionOf(''), TextDirection.ltr);
   });
 }
