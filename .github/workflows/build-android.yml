@@ -132,7 +132,17 @@ jobs:
           $BT/aapt2 dump badging $APK | grep -E "^package|sdkVersion|targetSdk|uses-permission|application-label" | head -30
           $BT/apksigner verify --print-certs $APK | head -2
           mkdir -p /tmp/apk && unzip -qo $APK -d /tmp/apk
-          if grep -rlaE 'sb_secret_|BEGIN (RSA )?PRIVATE KEY|localhost:8000' /tmp/apk/assets /tmp/apk/lib; then echo '::error::Secret or test data inside the APK'; exit 1; fi
+          python3 - <<'PY'
+          # Real key material only: libraries legitimately contain the bare prefixes.
+          import base64, pathlib, re, sys
+          pat = re.compile(rb'sb_secret_[\w-]{15,}|PRIVATE KEY-----(?:\\n|\s)*[A-Za-z0-9+/]{40}|localhost:8000|eyJ[\w-]+\.(eyJ[\w-]+)\.')
+          for f in pathlib.Path('/tmp/apk').rglob('*'):
+              if not f.is_file(): continue
+              for m in pat.finditer(f.read_bytes()):
+                  if m[1] and b'service_role' not in base64.urlsafe_b64decode(m[1] + b'=' * (-len(m[1]) % 4)): continue
+                  sys.exit(f'::error::Secret or test data inside {f.name}: {m[0][:12]}...')
+          print('No secrets or test addresses in the package')
+          PY
 
       - name: Remove signing files
         if: always()
