@@ -168,23 +168,39 @@ void main() {
     expect(find.text('تنزيل'), findsNothing);
   });
 
-  testWidgets('subscription cannot be bought when the store has no products', (t) async {
+  testWidgets('nothing is offered for sale until Google Play has the plans', (t) async {
     size(t, const Size(400, 1800));
     final env = (await t.runAsync(testEnv))!;
     await t.pumpWidget(env.wrap(const SubscriptionPage()));
     await settle(t);
     await t.pump(const Duration(seconds: 9));
     await settle(t);
+    expect(find.widgetWithText(FilledButton, 'اشترك'), findsNothing);
+    expect(find.text('لا توجد اشتراكات معروضة الآن'), findsOneWidget);
+    expect(find.text('استعادة المشتريات'), findsOneWidget);
+    await t.pumpWidget(env.wrap(HomePage(onExplore: (_, {focus = false}) {})));
+    await settle(t);
+    expect(find.byType(PremiumPrompt, skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('plans can be bought with their Play price once the store has them', (t) async {
+    size(t, const Size(400, 1800));
+    final env = (await t.runAsync(() => testEnv(store: true)))!;
+    await t.runAsync(env.session.refreshEntitlement);
+    expect(env.session.canSubscribe, isTrue);
+    await t.pumpWidget(env.wrap(const SubscriptionPage()));
+    await settle(t);
     final buttons = t.widgetList<FilledButton>(find.widgetWithText(FilledButton, 'اشترك'));
-    expect(buttons, isNotEmpty);
-    expect(buttons.every((b) => b.onPressed == null), isTrue);
-    expect(find.textContaining('تعذّر تحميل الأسعار'), findsOneWidget);
+    expect(buttons, hasLength(2));
+    expect(buttons.every((b) => b.onPressed != null), isTrue);
+    expect(find.textContaining('4.99 €'), findsNWidgets(2));
   });
 
   testWidgets('chat shows the answer, and the plans when the quota is used up', (t) async {
     size(t, const Size(400, 900));
     var quota = false;
-    final env = (await t.runAsync(() => testEnv(routes: {'/ai/assistant': (_) => quota ? http.Response('{"error":"ai_quota_exceeded"}', 429) : {'result': 'إجابة **واضحة**'}})))!;
+    final env = (await t.runAsync(() => testEnv(store: true, routes: {'/ai/assistant': (_) => quota ? http.Response('{"error":"ai_quota_exceeded"}', 429) : {'result': 'إجابة **واضحة**'}})))!;
+    await t.runAsync(env.session.refreshEntitlement);
     await t.pumpWidget(env.wrap(const AssistantPage()));
     await settle(t);
     await t.enterText(find.byType(TextField), 'سؤال');

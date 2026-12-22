@@ -47,6 +47,8 @@ android {
         }
     }
 
+    if (!defines.containsKey("ADMOB_BANNER_ANDROID")) sourceSets.getByName("release").manifest.srcFile("src/noads/AndroidManifest.xml")
+
     signingConfigs {
         if (keyFile.exists()) create("release") {
             storeFile = rootProject.file(keys.getProperty("storeFile"))

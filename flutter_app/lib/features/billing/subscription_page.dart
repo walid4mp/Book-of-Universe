@@ -48,10 +48,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     final s = context.session;
     final r = await Future.wait([s.billing.loadConfig(), s.billing.loadEntitlement()]);
     final plans = [for (final p in r[0]['plans'] as List? ?? const []) Json.from(p)];
-    Map<String, ProductDetails> products = const {};
-    try {
-      products = await s.billing.products({for (final p in plans) if (p['google_play_product_id'] != null) '${p['google_play_product_id']}'});
-    } catch (_) {/* no store here: plans stay visible, buying is disabled */}
+    final products = await s.billing.planProducts(plans);
     return (plans: plans, freeAi: ((r[0]['settings'] as Map?)?['free_ai_daily_limit'] as num? ?? 10).toInt(), products: products, entitlement: r[1]);
   }
 
@@ -73,16 +70,20 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     final th = Theme.of(context), lang = context.watch<AppSettings>().lang, working = context.watch<Purchases>().working;
     context.watch<Session>();
     final period = _yearly ? 'year' : 'month';
-    final paid = plans.where((p) => p['id'] != 'free' && p['billing_period'] == period).toList();
+    final paid = plans.where((p) => products.containsKey(p['google_play_product_id']) && p['billing_period'] == period).toList();
     final current = ent['plan'] as Map?, sub = ent['subscription'] as Map?;
     final viaPlay = sub?['provider'] == 'google_play';
     final currentProduct = viaPlay ? (plans.where((p) => p['id'] == sub!['plan_id']).firstOrNull ?? const {})['google_play_product_id'] as String? : null;
     return ListView(padding: const EdgeInsets.fromLTRB(Kawn.gap, 8, Kawn.gap, 32), children: [
       Centered(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(context.t('premium_headline'), style: th.textTheme.headlineMedium),
-        const SizedBox(height: 6),
-        Text(context.t('premium_body'), style: th.textTheme.bodyLarge),
+        if (products.isEmpty)
+          SizedBox(height: 300, child: StateMessage(icon: Icons.workspace_premium_outlined, title: context.t('no_offers'), body: context.t('no_offers_body')))
+        else ...[
+          Text(context.t('premium_headline'), style: th.textTheme.headlineMedium),
+          const SizedBox(height: 6),
+          Text(context.t('premium_body'), style: th.textTheme.bodyLarge),
+        ],
         if (current != null)
           Padding(
               padding: const EdgeInsets.only(top: 18),
@@ -93,6 +94,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                       title: Text(context.t('current_plan', {'plan': planName(Json.from(current), lang)})),
                       subtitle: sub?['expires_at'] == null ? null : Text(context.t(sub!['auto_renewing'] == true ? 'renews_on' : 'ends_on', {'date': shortDate(context, DateTime.parse(sub['expires_at']).toLocal())})),
                       trailing: viaPlay ? TextButton(onPressed: () => launchUrl(Uri.parse('https://play.google.com/store/account/subscriptions?package=${AppConfig.scheme}'), mode: LaunchMode.externalApplication), child: Text(context.t('manage'))) : null))),
+        if (products.isNotEmpty) ...[
         const SizedBox(height: 22),
         SegmentedButton<bool>(segments: [ButtonSegment(value: false, label: Text(context.t('monthly'))), ButtonSegment(value: true, label: Text(context.t('yearly')))], selected: {_yearly}, onSelectionChanged: (v) => setState(() => _yearly = v.first)),
         const SizedBox(height: 14),
@@ -103,11 +105,11 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
               busy: working != null && working == p['google_play_product_id'], label: context.t(viaPlay ? 'switch_plan' : 'subscribe'),
               onBuy: working != null || products[p['google_play_product_id']] == null || sub?['plan_id'] == p['id'] ? null : () => _buy(products[p['google_play_product_id']]!, currentProduct)),
         if (paid.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(context.t('no_plans'), textAlign: TextAlign.center)),
-        if (products.isEmpty && paid.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(context.t('store_unavailable_note'), style: th.textTheme.bodyMedium!.copyWith(color: th.colorScheme.error))),
         const SizedBox(height: 16),
         Text(context.t('compare_plans'), style: th.textTheme.titleLarge),
         const SizedBox(height: 10),
         _Comparison(freeAi: freeAi, paid: paid, lang: lang),
+        ],
         const SizedBox(height: 18),
         BusyButton(
             outlined: true, label: context.t('restore_purchases'), icon: Icons.restore_rounded,
@@ -116,7 +118,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                   await reload();
                 }, success: context.t('restore_done'))),
         const SizedBox(height: 14),
-        Text(context.t('billing_note'), style: th.textTheme.bodySmall!.copyWith(color: th.colorScheme.onSurfaceVariant)),
+        if (products.isNotEmpty) Text(context.t('billing_note'), style: th.textTheme.bodySmall!.copyWith(color: th.colorScheme.onSurfaceVariant)),
         const LegalLinks(),
       ])),
     ]);

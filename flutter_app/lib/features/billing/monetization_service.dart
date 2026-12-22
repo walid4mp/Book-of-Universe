@@ -17,6 +17,15 @@ class MonetizationService {
   Future<Json> loadEntitlement() => _api.call('GET', '/billing/me');
   Stream<List<PurchaseDetails>> get purchases => _store.purchaseStream;
 
+  /// Play products of [plans], or none where there is no working store.
+  Future<Map<String, ProductDetails>> planProducts(List<Json> plans) async {
+    try {
+      return await products({for (final p in plans) if (p['google_play_product_id'] != null) '${p['google_play_product_id']}'});
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// Products published in Google Play, by id. Empty when the store is unavailable.
   Future<Map<String, ProductDetails>> products(Set<String> ids) async {
     // A device without Play services may never answer.

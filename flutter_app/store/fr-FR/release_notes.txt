@@ -1,0 +1,1 @@
+Première version : histoires originales en arabe, lecteur confortable avec signets et notes, assistant qui répond sur le livre ouvert, et espace pour écrire et publier.

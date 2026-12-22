@@ -56,7 +56,7 @@ class HomePage extends StatelessWidget {
                       ],
                       _shelf(c, 'newest', f.sections['newest']!, const SearchFilter(sort: 'newest')),
                       _shelf(c, 'top_rated', f.sections['top_rated']!, const SearchFilter(sort: 'rating')),
-                      if (!s.isPremium && s.account != null) const PremiumPrompt(),
+                      if (s.canSubscribe && !s.isPremium && s.account != null) const PremiumPrompt(),
                       _shelf(c, 'premium_books', f.sections['premium']!, const SearchFilter(free: false)),
                       _shelf(c, 'free_books', f.sections['free']!, const SearchFilter(free: true)),
                     ]);

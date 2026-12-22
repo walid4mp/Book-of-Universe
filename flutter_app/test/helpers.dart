@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:in_app_purchase/in_app_purchase.dart' show ProductDetails;
 import 'package:kawn_library/core/session.dart';
 import 'package:kawn_library/core/settings.dart';
 import 'package:kawn_library/core/ui.dart';
@@ -48,7 +49,7 @@ class TestEnv {
               localizationsDelegates: GlobalMaterialLocalizations.delegates, home: page)));
 }
 
-Future<TestEnv> testEnv({Map<String, Object? Function(http.Request)> routes = const {}, List<String> roles = const ['reader'], bool premium = false, bool signedIn = true, String lang = 'ar'}) async {
+Future<TestEnv> testEnv({Map<String, Object? Function(http.Request)> routes = const {}, List<String> roles = const ['reader'], bool premium = false, bool signedIn = true, String lang = 'ar', bool store = false}) async {
   SharedPreferences.setMockInitialValues({'lang': lang});
   final prefs = await SharedPreferences.getInstance();
   final log = <http.Request>[];
@@ -90,9 +91,17 @@ Future<TestEnv> testEnv({Map<String, Object? Function(http.Request)> routes = co
     await db.auth.recoverSession(jsonEncode({'access_token': '${part({'alg': 'HS256'})}.${part({'sub': uid, 'exp': exp})}.x', 'token_type': 'bearer', 'refresh_token': 'r', 'expires_in': 86400, 'expires_at': exp, 'user': {'id': uid, 'aud': 'authenticated', 'email': 'reader@example.com', 'app_metadata': <String, dynamic>{}, 'user_metadata': <String, dynamic>{}, 'created_at': '2026-01-01T00:00:00Z', 'email_confirmed_at': '2026-01-01T00:00:00Z'}}));
   }
   final repo = Repo(db, prefs), api = Api(token: () => 'token', client: MockClient(handler), baseUrl: 'http://backend.local');
-  final session = Session(repo, api, MonetizationService(api, () => uid));
+  final session = Session(repo, api, TestStore(api, store));
   if (signedIn) await session.refresh();
   return TestEnv(repo, api, session, AppSettings(prefs), prefs, log);
+}
+
+/// Google Play selling every plan, or none.
+class TestStore extends MonetizationService {
+  TestStore(Api api, this.open) : super(api, () => uid);
+  final bool open;
+  @override
+  Future<Map<String, ProductDetails>> products(Set<String> ids) async => {if (open) for (final id in ids) id: ProductDetails(id: id, title: id, description: '', price: '4.99 €', rawPrice: 4.99, currencyCode: 'EUR')};
 }
 
 const _json = {'content-type': 'application/json; charset=utf-8'};

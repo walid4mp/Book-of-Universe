@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../core/session.dart';
 import 'package:provider/provider.dart';
 import '../../core/settings.dart';
 import '../../core/ui.dart';
@@ -74,7 +75,7 @@ class AiError extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(children: [
           Expanded(child: Semantics(liveRegion: true, child: Text(context.t(errorKey(error)), style: TextStyle(color: Theme.of(context).colorScheme.error)))),
-          TextButton(onPressed: quota || premium ? () => push(context, const SubscriptionPage()) : onRetry, child: Text(context.t(quota || premium ? 'see_plans' : 'retry'))),
+          if (!quota && !premium) TextButton(onPressed: onRetry, child: Text(context.t('retry'))) else if (context.watch<Session>().canSubscribe) TextButton(onPressed: () => push(context, const SubscriptionPage()), child: Text(context.t('see_plans'))),
         ]));
   }
 }

@@ -32,6 +32,9 @@ class Session extends ChangeNotifier {
   Json entitlement = const {};
   Json adSettings = const {};
 
+  /// Whether Google Play sells at least one plan here. Offers stay hidden until it does.
+  bool canSubscribe = false;
+
   /// Set while signed in; push and downloads clean up through this.
   Future<void> Function()? beforeSignOut;
 
@@ -106,6 +109,10 @@ class Session extends ChangeNotifier {
       entitlement = r[0];
       adSettings = Json.from(r[1]['settings'] as Map? ?? const {});
       if (was != isPremium) account = await repo.account();
+      notifyListeners();
+      final can = (await billing.planProducts([for (final p in r[1]['plans'] as List? ?? const []) Json.from(p)])).isNotEmpty;
+      if (can == canSubscribe) return;
+      canSubscribe = can;
       notifyListeners();
     } catch (_) {/* stays without ads and with the entitlement the database reported */}
   }

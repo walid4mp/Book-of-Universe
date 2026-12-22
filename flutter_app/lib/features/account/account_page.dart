@@ -46,7 +46,7 @@ class AccountPage extends StatelessWidget {
                       IconButton(tooltip: context.t('edit_profile'), onPressed: a == null ? null : () => push(context, ProfilePage(account: a)), icon: const Icon(Icons.edit_outlined)),
                     ])),
                 if (a?.status == 'suspended' || a?.status == 'banned') Padding(padding: const EdgeInsets.all(Kawn.gap), child: Text(context.t('account_${a!.status}'), style: TextStyle(color: th.colorScheme.error))),
-                link(Icons.workspace_premium_outlined, 'subscription', const SubscriptionPage(), sub: context.t(s.isPremium ? 'premium_active' : 'premium_prompt_body')),
+                if (s.canSubscribe || s.isPremium) link(Icons.workspace_premium_outlined, 'subscription', const SubscriptionPage(), sub: context.t(s.isPremium ? 'premium_active' : 'premium_prompt_body')),
                 link(Icons.insights_rounded, 'activity', const ActivityPage()),
                 if (a != null && (a.isWriter || a.isAdmin))
                   link(Icons.history_edu_rounded, 'studio', const StudioPage())
