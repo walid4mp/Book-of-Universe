@@ -35,7 +35,7 @@ void main() {
       const families = {
         'tool_': [...writerTools, ...committeeTools, ...readerTools], 'status_': ['draft', 'submitted', 'under_review', 'revision_required', 'approved', 'published', 'rejected'], 'sub_': ['pending', 'active', 'grace_period', 'canceled', 'expired', 'revoked'],
         'role_': ['reader', 'writer', 'committee', 'admin'], 'rights_': ['all_rights_reserved', 'licensed', 'creative_commons', 'public_domain'], 'n_': ['new_book', 'recommendation', 'review_approve', 'review_reject', 'review_revision_required', 'subscription_expiring', 'subscription_expired'],
-        'reason_': ['copyright', 'offensive', 'spam', 'wrong_info', 'other'], 'target_': ['book', 'review', 'user', 'post', 'comment', 'message'], 'push_': ['unavailable', 'off', 'on', 'denied'], 'svc_': ['ai', 'aiFallback', 'push', 'billing', 'playWebhook'], 'decision_': ['approve', 'reject', 'revision_required'],
+        'reason_': ['copyright', 'offensive', 'spam', 'wrong_info', 'other'], 'target_': ['book', 'review', 'user', 'post', 'comment', 'message', 'ai'], 'push_': ['unavailable', 'off', 'on', 'denied'], 'svc_': ['ai', 'aiFallback', 'push', 'billing', 'playWebhook'], 'decision_': ['approve', 'reject', 'revision_required'],
         'sort_': ['relevance', 'newest', 'popular', 'rating', 'title'], 'f_': ['name', 'bio', 'name_ar', 'name_fr', 'name_en', 'slug', 'sort_order', 'is_active'], 'theme_': ['paper', 'sepia', 'night'], 'mode_': ['system', 'light', 'dark'], 'ustatus_': ['active', 'suspended', 'banned'], 'rstatus_': ['open', 'reviewing', 'resolved', 'dismissed'],
       };
       for (final f in families.entries) {

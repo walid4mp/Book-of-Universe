@@ -17,6 +17,7 @@ import 'package:kawn_library/features/ai/assistant_page.dart';
 import 'package:kawn_library/features/auth/auth_page.dart';
 import 'package:kawn_library/features/billing/subscription_page.dart';
 import 'package:kawn_library/features/book/book_page.dart';
+import 'package:kawn_library/features/explore/explore_page.dart';
 import 'package:kawn_library/features/home/home_page.dart';
 import 'package:kawn_library/features/notifications/notifications_page.dart';
 import 'package:kawn_library/features/reader/text_reader.dart';
@@ -41,7 +42,7 @@ void main() {
   // Any overflow, missing translation or build error fails these.
   final pages = <String, Widget Function()>{
     'shell': () => const Shell(), 'book': () => BookPage(book: Book.fromJson(bookJson(download: true))), 'reader': () => TextReader(book: Book.fromJson(bookJson())), 'assistant': () => const AssistantPage(), 'account': () => const AccountPage(), 'settings': () => const SettingsPage(),
-    'security': () => const SecurityPage(), 'activity': () => const ActivityPage(), 'subscription': () => const SubscriptionPage(), 'billing history': () => const BillingHistoryPage(), 'notifications': () => const NotificationsPage(), 'studio': () => const StudioPage(),
+    'security': () => const SecurityPage(), 'blocked': () => const BlockedPage(), 'activity': () => const ActivityPage(), 'subscription': () => const SubscriptionPage(), 'billing history': () => const BillingHistoryPage(), 'notifications': () => const NotificationsPage(), 'studio': () => const StudioPage(),
     'book editor': () => BookEditor(book: Book.fromJson(bookJson()), admin: true), 'committee': () => const CommitteePage(), 'admin': () => const AdminPage(), 'admin books': () => const AdminBooksPage(), 'admin categories': () => const AdminCategoriesPage(), 'admin authors': () => const AdminAuthorsPage(),
     'admin users': () => const AdminUsersPage(), 'admin subscriptions': () => const AdminSubscriptionsPage(), 'admin reports': () => const AdminReportsPage(), 'admin notify': () => const AdminNotifyPage(), 'admin ads': () => const AdminMonetizationPage(), 'admin settings': () => const AdminSettingsPage(), 'admin audit': () => const AdminAuditPage(),
   };
@@ -116,6 +117,66 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'إنشاء حساب'));
     await settle(t);
     expect(find.text('تحقّق من بريدك'), findsOneWidget);
+  });
+
+  testWidgets('a reader can report and block a reviewer, and unblock from Security', (t) async {
+    size(t, const Size(400, 1600));
+    final blocks = <Map<String, dynamic>>[];
+    final env = (await t.runAsync(() => testEnv(routes: {
+          'GET http://test.local/rest/v1/blocks': (_) => blocks, 'POST http://test.local/rest/v1/blocks': (r) {
+            blocks.add({'blocked_id': jsonDecode(r.body)['blocked_id'], 'profiles': {'display_name': 'سارة', 'avatar_url': null}});
+            return null;
+          }, 'DELETE http://test.local/rest/v1/blocks': (_) {
+            blocks.clear();
+            return null;
+          }, 'POST http://test.local/rest/v1/reports': (_) => null,
+        })))!;
+    await t.pumpWidget(env.wrap(BookPage(book: Book.fromJson(bookJson()))));
+    await settle(t);
+    Future<void> menu(String item) async {
+      final more = find.descendant(of: find.byType(Reviews), matching: find.byType(PopupMenuButton<String>));
+      await t.ensureVisible(more);
+      await settle(t, 3);
+      await t.tap(more);
+      await settle(t);
+      await t.tap(find.text(item));
+      await settle(t);
+    }
+
+    expect(find.text('كتاب جميل'), findsOneWidget);
+    await menu('الإبلاغ عن الشخص');
+    await t.tap(find.text('إرسال'));
+    await settle(t);
+    final report = jsonDecode(env.log.lastWhere((r) => r.method == 'POST' && r.url.path.endsWith('/reports')).body);
+    expect((report['target_type'], report['target_id'], report['reason']), ('user', 'x', 'copyright: «سارة»'));
+    await menu('حظر');
+    expect(find.text('حظر سارة؟'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'حظر'));
+    await settle(t);
+    expect(find.text('كتاب جميل'), findsNothing);
+    expect(env.repo.blocked, {'x'});
+    await t.pumpWidget(env.wrap(const BlockedPage()));
+    await settle(t);
+    await t.tap(find.text('إلغاء الحظر'));
+    await settle(t);
+    expect(find.text('لم تحظر أحداً'), findsOneWidget);
+    expect(env.repo.blocked, isEmpty);
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('books of a blocked writer leave Home and search, but library authors stay', (t) async {
+    size(t, const Size(400, 1600));
+    final env = (await t.runAsync(() => testEnv(routes: {'rest/v1/blocks': (_) => [{'blocked_id': uid, 'profiles': null}]})))!;
+    await t.runAsync(env.repo.blockedPeople);
+    expect(env.repo.hides(Book.fromJson(bookJson())), isTrue);
+    expect(env.repo.hides(Book.fromJson({...bookJson(), 'catalog_author_id': 'a1'})), isFalse);
+    await t.pumpWidget(env.wrap(HomePage(onExplore: (_, {focus = false}) {})));
+    await settle(t);
+    expect(find.byType(BookShelf), findsNothing);
+    await t.pumpWidget(env.wrap(ExplorePage(controller: ExploreController())));
+    await settle(t);
+    expect(find.byType(BookTile), findsNothing);
+    await t.pump(const Duration(seconds: 3));
   });
 
   testWidgets('reader saves its place, bookmarks, and searches without diacritics', (t) async {

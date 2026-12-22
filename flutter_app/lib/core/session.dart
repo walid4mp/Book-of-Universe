@@ -76,6 +76,7 @@ class Session extends ChangeNotifier {
       account = a;
       await repo.prefs.setString(cacheKey, jsonEncode(a.raw));
       unawaited(repo.flushProgress());
+      unawaited(repo.blockedPeople().then((_) => notifyListeners(), onError: (_) {})); // the saved list stays in use
       unawaited(refreshUnread());
       unawaited(refreshEntitlement());
     } catch (e) {
@@ -86,6 +87,11 @@ class Session extends ChangeNotifier {
         error = e;
       }
     }
+    notifyListeners();
+  }
+
+  Future<void> setBlocked(String id, bool on) async {
+    await repo.setBlocked(id, on);
     notifyListeners();
   }
 

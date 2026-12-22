@@ -41,6 +41,12 @@ select as_user('a'); select admin_set_account_status(uid_of('d'),'active');
 -- messages: the recipient may only mark as read
 select as_user('b'); insert into messages(sender_id,recipient_id,body) values(auth.uid(),uid_of('d'),'hi');
 select as_user('d'); update messages set read_at=now(); select denied($$update messages set body='forged'$$,'edit message');
+-- blocking and reporting a person, as Google Play requires
+select as_user('d'); insert into blocks(blocker_id,blocked_id) values(auth.uid(),uid_of('b')); insert into blocks(blocker_id,blocked_id) values(auth.uid(),uid_of('b')) on conflict(blocker_id,blocked_id) do update set blocker_id=excluded.blocker_id,blocked_id=excluded.blocked_id;
+select ok((select count(*)=1 from blocks),'block is kept once'); insert into reports(reporter_id,target_type,target_id,reason) values(auth.uid(),'user',uid_of('b'),'offensive: «أحمد»');
+select denied($$insert into blocks(blocker_id,blocked_id) values(uid_of('e'),uid_of('b'))$$,'block in another name');
+select as_user('b'); select ok((select count(*)=0 from blocks),'the blocked person is not told');
+select as_user('d'); delete from blocks; select ok((select count(*)=0 from blocks),'unblock');
 -- storage
 select as_user('b');
 insert into storage.objects(bucket_id,name) values('book-files',auth.uid()||'/a.pdf');

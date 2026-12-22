@@ -194,6 +194,12 @@ class _DownloadButton extends StatelessWidget {
   }
 }
 
+/// Hides a person's reviews and books from this reader. Returns whether it was done.
+Future<bool> blockPerson(BuildContext context, String id, String name) async =>
+    await confirm(context, title: context.t('block_q', {'name': name}), body: context.t('block_body'), action: context.t('block'), danger: true) &&
+    context.mounted &&
+    await guard(context, () => context.session.setBlocked(id, true), success: context.t('blocked_done'));
+
 /// [quote] is attached for reports about text that is stored nowhere, such as an AI answer.
 Future<void> reportDialog(BuildContext context, String type, String id, {String quote = ''}) async {
   const reasons = ['copyright', 'offensive', 'spam', 'wrong_info', 'other'];
@@ -271,12 +277,13 @@ class _ReviewsState extends State<Reviews> {
   @override
   Widget build(BuildContext context) {
     final th = Theme.of(context), s = context.session, uid = s.repo.uid;
-    final mine = _list.where((r) => r.userId == uid).firstOrNull;
+    final mine = _list.where((r) => r.userId == uid).firstOrNull, blocked = context.watch<Session>().repo.blocked;
+    final shown = [for (final r in _list) if (!blocked.contains(r.userId)) r];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SectionTitle(context.t('reviews')),
       Padding(padding: const EdgeInsets.symmetric(horizontal: Kawn.gap), child: OutlinedButton.icon(onPressed: _loading && _list.isEmpty ? null : () => _write(mine), icon: const Icon(Icons.rate_review_outlined), label: Text(context.t(mine == null ? 'write_review' : 'edit_review')))),
-      if (!_loading && _list.isEmpty && !_more) Padding(padding: const EdgeInsets.all(Kawn.gap), child: Text(context.t('no_reviews'), style: TextStyle(color: th.colorScheme.onSurfaceVariant))),
-      for (final r in _list)
+      if (!_loading && shown.isEmpty && !_more) Padding(padding: const EdgeInsets.all(Kawn.gap), child: Text(context.t('no_reviews'), style: TextStyle(color: th.colorScheme.onSurfaceVariant))),
+      for (final r in shown)
         Padding(
             padding: const EdgeInsets.fromLTRB(Kawn.gap, 16, 4, 0),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -296,6 +303,11 @@ class _ReviewsState extends State<Reviews> {
               PopupMenuButton<String>(
                   onSelected: (v) async {
                     if (v == 'report') return reportDialog(context, 'review', r.id);
+                    if (v == 'report_user') return reportDialog(context, 'user', r.userId, quote: r.name);
+                    if (v == 'block') {
+                      await blockPerson(context, r.userId, r.name);
+                      return;
+                    }
                     if (v == 'delete') {
                       if (await guard(context, () => s.repo.deleteReview(r.id))) widget.onChanged();
                     } else if (await guard(context, () => s.repo.adminHide('review', r.id, !r.hidden))) {
@@ -304,7 +316,7 @@ class _ReviewsState extends State<Reviews> {
                   },
                   itemBuilder: (_) => [
                         if (r.userId == uid || s.account?.isAdmin == true) PopupMenuItem(value: 'delete', child: Text(context.t('delete'))),
-                        if (r.userId != uid) PopupMenuItem(value: 'report', child: Text(context.t('report'))),
+                        if (r.userId != uid) for (final k in const ['report', 'report_user', 'block']) PopupMenuItem(value: k, child: Text(context.t(k == 'report' ? 'report_review' : k))),
                         if (s.account?.isAdmin == true) PopupMenuItem(value: 'hide', child: Text(context.t(r.hidden ? 'unhide' : 'hide'))),
                       ]),
             ])),
