@@ -40,7 +40,7 @@ test('ai: نص طويل => 413', async () => assert.equal((await call(createApp(
 test('ai: مهمة مجهولة => 404', async () => assert.equal((await call(createApp(cfg, mockFetch()), 'POST', '/ai/hack', { headers: { authorization: 'Bearer good' }, body: { text: 'x' } })).status, 404));
 test('webhook: سر خاطئ => 401', async () => assert.equal((await call(createApp(cfg, mockFetch()), 'POST', '/webhooks/notification', { headers: { 'x-webhook-secret': 'bad' }, body: { record: { title: 't' } } })).status, 401));
 test('webhook: بلا FCM مضبوط => 503 (لا ادعاء نجاح)', async () => {
-  const r = await call(createApp(cfg, mockFetch()), 'POST', '/webhooks/notification', { headers: { 'x-webhook-secret': 'sec' }, body: { record: { title: 't', user_id: null } } });
+  const r = await call(createApp(cfg, mockFetch()), 'POST', '/webhooks/notification', { headers: { 'x-webhook-secret': 'sec' }, body: { record: { id: '10000000-0000-4000-8000-000000000001', title: 't', user_id: null } } });
   assert.equal(r.status, 503);
 });
 test('loadConfig يبلّغ عن المتغيرات الناقصة', () => assert.deepEqual(loadConfig({}).missing, ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'GEMINI_API_KEY', 'WEBHOOK_SECRET']));

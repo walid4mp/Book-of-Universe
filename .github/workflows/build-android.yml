@@ -1,59 +1,109 @@
-name: Build Android (APK + AAB)
+name: Test and build Android (APK + AAB)
 
 on:
   push:
-    branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm test
+        working-directory: backend
+
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: supabase/tests/run.sh
+        env: { PGHOST: localhost, PGPORT: '5432', PGUSER: postgres }
+
+  app:
     runs-on: ubuntu-latest
     defaults:
-      run:
-        working-directory: flutter_app
+      run: { working-directory: flutter_app }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '3.50.4', cache: true }
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  android:
+    needs: [backend, database, app]
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: flutter_app }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
+        with: { channel: stable, flutter-version: '3.50.4', cache: true }
 
-      - name: Generate Android platform project
+      - name: Configuration
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          GOOGLE_SIGN_IN: ${{ secrets.GOOGLE_SIGN_IN }}
+          ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
+          ADMOB_BANNER_ANDROID: ${{ secrets.ADMOB_BANNER_ANDROID }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_SENDER_ID: ${{ secrets.FIREBASE_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          TMP_DIR=$(mktemp -d)
-          flutter create --platforms=android --org com.kawn --project-name library "$TMP_DIR/library"
-          cp -R "$TMP_DIR/library/android" ./android
-          rm -rf "$TMP_DIR"
+          # Only values that are set are passed on, so defaults in the app keep working.
+          python3 - <<'PY'
+          import json, os
+          names = ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'BACKEND_URL', 'GOOGLE_SIGN_IN', 'ADMOB_APP_ID', 'ADMOB_BANNER_ANDROID',
+                   'FIREBASE_API_KEY', 'FIREBASE_APP_ID', 'FIREBASE_SENDER_ID', 'FIREBASE_PROJECT_ID']
+          json.dump({n: os.environ[n] for n in names if os.environ.get(n)}, open('defines.json', 'w'))
+          for n in names:
+              print(n, 'set' if os.environ.get(n) else 'NOT SET')
+          PY
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::warning::SUPABASE_URL / SUPABASE_ANON_KEY secrets are missing: this build cannot sign anyone in."
+          fi
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > android/upload.jks
+            printf 'storeFile=upload.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+          else
+            echo "::warning::No upload key: the build is signed with a debug key and Google Play will not accept it."
+          fi
 
-      - name: Create env file from secrets
+      - name: Build
         run: |
-          printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\nBACKEND_URL=%s\n' \
-            "${{ secrets.SUPABASE_URL }}" "${{ secrets.SUPABASE_ANON_KEY }}" "${{ secrets.BACKEND_URL }}" > .env
-          printf "ADMOB_BANNER_ANDROID=%s\n" "${{ secrets.ADMOB_BANNER_ANDROID }}" >> .env
-          if [ -z "${{ secrets.ADMOB_BANNER_ANDROID }}" ]; then echo "ADMOB_BANNER_ANDROID=ca-app-pub-3940256099942544/6300978111" >> .env; fi
-          APP_ID="${{ secrets.ADMOB_APP_ID }}"
-          if [ -z "$APP_ID" ]; then APP_ID="ca-app-pub-3940256099942544~3347511713"; fi
-          export ADMOB_APP_ID="$APP_ID"
-          python3 - <<'PYCODE'
-          import os, xml.etree.ElementTree as ET
-          p = "android/app/src/main/AndroidManifest.xml"
-          tree = ET.parse(p); root = tree.getroot()
-          ns = "http://schemas.android.com/apk/res/android"
-          app = root.find("application")
-          ET.SubElement(app, "meta-data", {f"{{{ns}}}name": "com.google.android.gms.ads.APPLICATION_ID", f"{{{ns}}}value": os.environ["ADMOB_APP_ID"]})
-          ET.register_namespace("android", ns); tree.write(p, encoding="utf-8", xml_declaration=True)
-          PYCODE
+          BUILD=$((GITHUB_RUN_NUMBER + 100))
+          flutter build apk --release --dart-define-from-file=defines.json --build-number=$BUILD
+          flutter build appbundle --release --dart-define-from-file=defines.json --build-number=$BUILD
+          ls -l build/app/outputs/flutter-apk/app-release.apk build/app/outputs/bundle/release/app-release.aab
 
-      - name: Install, analyze, test
-        run: |
-          flutter pub get
-          flutter analyze
-          flutter test
-
-      - name: Build APK + AAB
-        run: |
-          flutter build apk --release --dart-define-from-file=.env
-          flutter build appbundle --release --dart-define-from-file=.env
+      - name: Remove signing files
+        if: always()
+        run: rm -f android/upload.jks android/key.properties defines.json
 
       - uses: actions/upload-artifact@v4
         with:
