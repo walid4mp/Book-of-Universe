@@ -35,7 +35,8 @@ class HomePage extends StatelessWidget {
                   skeleton: const _HomeSkeleton(),
                   builder: (c, r, reload) {
                     final f = r.feed;
-                    final hero = f.sections['featured']!.firstOrNull;
+                    List<Book> of(String k) => [for (final b in f.sections[k]!) if (!s.repo.hides(b)) b];
+                    final hero = of('featured').firstOrNull;
                     return ListView(padding: const EdgeInsets.only(bottom: 32), children: [
                       Padding(
                           padding: const EdgeInsets.fromLTRB(Kawn.gap, 8, Kawn.gap, 16),
@@ -45,20 +46,20 @@ class HomePage extends StatelessWidget {
                       if (f.reading.isNotEmpty) ...[SectionTitle(c.t('continue_reading')), for (final x in f.reading.take(2)) ContinueCard(x)],
                       if (hero != null) ...[const SizedBox(height: 28), FeaturedCard(hero)],
                       if (f.isEmpty) SizedBox(height: 340, child: StateMessage(icon: Icons.auto_stories_outlined, title: c.t('catalog_empty'), body: c.t('catalog_empty_body'))),
-                      _shelf(c, 'featured_more', f.sections['featured']!.skip(1).toList(), null),
-                      _shelf(c, 'recommended', f.sections['recommended']!, null),
-                      _shelf(c, 'most_read', f.sections['most_read']!, const SearchFilter(sort: 'popular')),
+                      _shelf(c, 'featured_more', of('featured').skip(1).toList(), null),
+                      _shelf(c, 'recommended', of('recommended'), null),
+                      _shelf(c, 'most_read', of('most_read'), const SearchFilter(sort: 'popular')),
                       if (f.categories.isNotEmpty) ...[
                         SectionTitle(c.t('categories')),
                         Padding(
                             padding: const EdgeInsets.symmetric(horizontal: Kawn.gap),
                             child: Wrap(spacing: 8, runSpacing: 4, children: [for (final cat in f.categories) ActionChip(label: Text(cat.name(c.watch<AppSettings>().lang)), onPressed: () => onExplore(SearchFilter(category: cat.id)))])),
                       ],
-                      _shelf(c, 'newest', f.sections['newest']!, const SearchFilter(sort: 'newest')),
-                      _shelf(c, 'top_rated', f.sections['top_rated']!, const SearchFilter(sort: 'rating')),
-                      if (!s.isPremium && s.account != null) const PremiumPrompt(),
-                      _shelf(c, 'premium_books', f.sections['premium']!, const SearchFilter(free: false)),
-                      _shelf(c, 'free_books', f.sections['free']!, const SearchFilter(free: true)),
+                      _shelf(c, 'newest', of('newest'), const SearchFilter(sort: 'newest')),
+                      _shelf(c, 'top_rated', of('top_rated'), const SearchFilter(sort: 'rating')),
+                      if (s.canSubscribe && !s.isPremium && s.account != null) const PremiumPrompt(),
+                      _shelf(c, 'premium_books', of('premium'), const SearchFilter(free: false)),
+                      _shelf(c, 'free_books', of('free'), const SearchFilter(free: true)),
                     ]);
                   })),
           const KawnAdBanner(),
@@ -158,7 +159,7 @@ class FeaturedCard extends StatelessWidget {
                         BookTitle(book, maxLines: 2, style: th.textTheme.headlineSmall!.copyWith(color: Colors.white)),
                         Text(book.authorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: th.textTheme.bodyMedium!.copyWith(color: Colors.white.withValues(alpha: .85))),
                         const SizedBox(height: 8),
-                        Text(book.description, maxLines: 3, overflow: TextOverflow.ellipsis, style: th.textTheme.bodySmall!.copyWith(color: Colors.white.withValues(alpha: .8))),
+                        Text(book.description, textDirection: directionOf(book.description), textAlign: startOf(context), maxLines: 3, overflow: TextOverflow.ellipsis, style: th.textTheme.bodySmall!.copyWith(color: Colors.white.withValues(alpha: .8))),
                       ])),
                     ])))));
   }

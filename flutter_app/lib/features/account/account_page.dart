@@ -46,7 +46,7 @@ class AccountPage extends StatelessWidget {
                       IconButton(tooltip: context.t('edit_profile'), onPressed: a == null ? null : () => push(context, ProfilePage(account: a)), icon: const Icon(Icons.edit_outlined)),
                     ])),
                 if (a?.status == 'suspended' || a?.status == 'banned') Padding(padding: const EdgeInsets.all(Kawn.gap), child: Text(context.t('account_${a!.status}'), style: TextStyle(color: th.colorScheme.error))),
-                link(Icons.workspace_premium_outlined, 'subscription', const SubscriptionPage(), sub: context.t(s.isPremium ? 'premium_active' : 'premium_prompt_body')),
+                if (s.canSubscribe || s.isPremium) link(Icons.workspace_premium_outlined, 'subscription', const SubscriptionPage(), sub: context.t(s.isPremium ? 'premium_active' : 'premium_prompt_body')),
                 link(Icons.insights_rounded, 'activity', const ActivityPage()),
                 if (a != null && (a.isWriter || a.isAdmin))
                   link(Icons.history_edu_rounded, 'studio', const StudioPage())
@@ -196,6 +196,27 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
+class BlockedPage extends StatelessWidget {
+  const BlockedPage({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      appBar: AppBar(title: Text(context.t('blocked_people'))),
+      body: Loader(
+          load: context.session.repo.blockedPeople,
+          builder: (c, rows, reload) => rows.isEmpty
+              ? ListView(children: [SizedBox(height: 420, child: StateMessage(icon: Icons.block_rounded, title: c.t('no_blocked')))])
+              : ListView(children: [
+                  for (final r in rows)
+                    ListTile(
+                        leading: Avatar(name: '${(r['profiles'] as Map?)?['display_name'] ?? ''}', url: (r['profiles'] as Map?)?['avatar_url'], size: 40), title: Text('${(r['profiles'] as Map?)?['display_name'] ?? ''}'),
+                        trailing: TextButton(
+                            onPressed: () async {
+                              if (await guard(c, () => c.session.setBlocked(r['blocked_id'], false))) await reload();
+                            },
+                            child: Text(c.t('unblock')))),
+                ])));
+}
+
 class SecurityPage extends StatelessWidget {
   const SecurityPage({super.key});
   @override
@@ -207,6 +228,7 @@ class SecurityPage extends StatelessWidget {
         body: ListView(children: [
           ListTile(leading: const Icon(Icons.alternate_email_rounded), title: Text(context.t('email')), subtitle: Text(user?.email ?? '', textDirection: TextDirection.ltr, textAlign: TextAlign.start), trailing: user?.emailConfirmedAt != null ? Text(context.t('verified')) : null),
           if (hasPassword) ListTile(leading: const Icon(Icons.key_outlined), title: Text(context.t('change_password')), onTap: () => push(context, const ChangePasswordPage())),
+          ListTile(leading: const Icon(Icons.block_rounded), title: Text(context.t('blocked_people')), onTap: () => push(context, const BlockedPage())),
           ListTile(leading: const Icon(Icons.mail_lock_outlined), title: Text(context.t('accept_invite')), subtitle: Text(context.t('accept_invite_body')), onTap: () => _invite(context)),
           ListTile(
               leading: const Icon(Icons.devices_outlined), title: Text(context.t('sign_out_everywhere')), subtitle: Text(context.t('sign_out_everywhere_body')),

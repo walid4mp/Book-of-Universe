@@ -101,6 +101,12 @@ class _RowFormState extends State<RowForm> {
           ])));
 }
 
+/// The unique identifier the database wants: administrators should not have to invent it.
+String categorySlug(String name) {
+  final base = name.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
+  return '${base.isEmpty ? 'category' : base}-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
+}
+
 class AdminCategoriesPage extends StatelessWidget {
   const AdminCategoriesPage({super.key});
   @override
@@ -113,7 +119,7 @@ class AdminCategoriesPage extends StatelessWidget {
             builder: (c, cats, reload) {
               Future<void> edit(Category? x) async {
                 final j = x == null ? <String, dynamic>{'sort_order': cats.length + 1} : <String, dynamic>{'name_ar': x.names['ar'], 'name_fr': x.names['fr'], 'name_en': x.names['en'], 'slug': x.slug, 'sort_order': x.sortOrder, 'is_active': x.isActive};
-                if (await push<bool>(c, RowForm(title: c.t(x == null ? 'add' : 'edit'), fields: const ['name_ar', 'name_fr', 'name_en', 'slug', 'sort_order'], numeric: const {'sort_order'}, flags: const ['is_active'], initial: j, save: (v) => repo.saveRow('categories', v, id: x?.id))) == true) await reload();
+                if (await push<bool>(c, RowForm(title: c.t(x == null ? 'add' : 'edit'), fields: const ['name_ar', 'name_fr', 'name_en', 'sort_order'], numeric: const {'sort_order'}, flags: const ['is_active'], initial: j, save: (v) => repo.saveRow('categories', {...v, if (x == null) 'slug': categorySlug('${v['name_en'] ?? ''}')}, id: x?.id))) == true) await reload();
               }
 
               return ListView(padding: const EdgeInsets.only(bottom: 32), children: [

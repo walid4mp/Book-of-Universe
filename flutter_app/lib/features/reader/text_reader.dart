@@ -312,7 +312,7 @@ class _TextReaderState extends State<TextReader> with WidgetsBindingObserver {
                         backgroundColor: col.bg, foregroundColor: col.fg,
                         title: _searching
                             ? TextField(controller: _query, autofocus: true, textInputAction: TextInputAction.search, onSubmitted: _runSearch, decoration: InputDecoration(hintText: context.t('search_in_book'), border: InputBorder.none, enabledBorder: InputBorder.none, filled: false))
-                            : Text(widget.book.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Kufi', fontSize: 17, color: col.fg)),
+                            : Text(widget.book.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Kufi', fontSize: 17, wordSpacing: 2, color: col.fg)),
                         actions: _searching
                             ? [
                                 if (_searchBusy) const Padding(padding: EdgeInsets.all(14), child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))),
@@ -348,7 +348,7 @@ class _TextReaderState extends State<TextReader> with WidgetsBindingObserver {
                 bottomNavigationBar: !_chrome || _chapter == null ? null : _bar(context, col))));
   }
 
-  Widget _heading(ReaderColors col, AppSettings s) => Padding(padding: const EdgeInsets.only(top: 28, bottom: 24), child: Semantics(header: true, child: Text(_chapter!.title, style: TextStyle(fontFamily: 'Kufi', fontSize: s.fontSize * 1.35, height: 1.4, color: col.accent, fontWeight: FontWeight.w600))));
+  Widget _heading(ReaderColors col, AppSettings s) => Padding(padding: const EdgeInsets.only(top: 28, bottom: 24), child: Semantics(header: true, child: Text(_chapter!.title, style: TextStyle(fontFamily: 'Kufi', fontSize: s.fontSize * 1.35, wordSpacing: s.fontSize * .16, height: 1.4, color: col.accent, fontWeight: FontWeight.w600))));
 
   Widget _paragraph(int i, AppSettings s, ReaderColors col) {
     final p = _paras[i];
@@ -380,7 +380,7 @@ class _TextReaderState extends State<TextReader> with WidgetsBindingObserver {
       padding: const EdgeInsets.symmetric(vertical: 36),
       child: _index < _chapters.length - 1
           ? FilledButton.tonal(onPressed: () => _show(_index + 1), child: Text(context.t(_chapters[_index + 1].locked ? 'unlock_premium' : 'next_chapter')))
-          : Text(context.t('book_end'), textAlign: TextAlign.center, style: TextStyle(color: col.accent, fontFamily: 'Kufi', fontSize: 20)));
+          : Text(context.t('book_end'), textAlign: TextAlign.center, style: TextStyle(color: col.accent, fontFamily: 'Kufi', fontSize: 20, wordSpacing: 2.4)));
 
   Widget _bar(BuildContext context, ReaderColors col) => Material(
       color: col.bg,

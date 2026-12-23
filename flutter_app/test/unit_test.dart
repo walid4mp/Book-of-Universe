@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show TextDirection;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kawn_library/core/errors.dart';
+import 'package:kawn_library/core/widgets.dart';
+import 'package:kawn_library/core/app_config.dart';
 import 'package:kawn_library/core/strings.dart';
 import 'package:kawn_library/data/api.dart';
 import 'package:kawn_library/features/account/account_page.dart' show imageType;
@@ -33,7 +35,7 @@ void main() {
       const families = {
         'tool_': [...writerTools, ...committeeTools, ...readerTools], 'status_': ['draft', 'submitted', 'under_review', 'revision_required', 'approved', 'published', 'rejected'], 'sub_': ['pending', 'active', 'grace_period', 'canceled', 'expired', 'revoked'],
         'role_': ['reader', 'writer', 'committee', 'admin'], 'rights_': ['all_rights_reserved', 'licensed', 'creative_commons', 'public_domain'], 'n_': ['new_book', 'recommendation', 'review_approve', 'review_reject', 'review_revision_required', 'subscription_expiring', 'subscription_expired'],
-        'reason_': ['copyright', 'offensive', 'spam', 'wrong_info', 'other'], 'target_': ['book', 'review', 'user', 'post', 'comment', 'message'], 'push_': ['unavailable', 'off', 'on', 'denied'], 'svc_': ['ai', 'aiFallback', 'push', 'billing', 'playWebhook'], 'decision_': ['approve', 'reject', 'revision_required'],
+        'reason_': ['copyright', 'offensive', 'spam', 'wrong_info', 'other'], 'target_': ['book', 'review', 'user', 'post', 'comment', 'message', 'ai'], 'push_': ['unavailable', 'off', 'on', 'denied'], 'svc_': ['ai', 'aiFallback', 'push', 'billing', 'playWebhook'], 'decision_': ['approve', 'reject', 'revision_required'],
         'sort_': ['relevance', 'newest', 'popular', 'rating', 'title'], 'f_': ['name', 'bio', 'name_ar', 'name_fr', 'name_en', 'slug', 'sort_order', 'is_active'], 'theme_': ['paper', 'sepia', 'night'], 'mode_': ['system', 'light', 'dark'], 'ustatus_': ['active', 'suspended', 'banned'], 'rstatus_': ['open', 'reviewing', 'resolved', 'dismissed'],
       };
       for (final f in families.entries) {
@@ -97,7 +99,9 @@ void main() {
   });
   test('links open only well-formed book ids', () {
     expect(bookIdFromLink(Uri.parse('com.kawn.library://book/$bookId')), bookId);
-    expect(bookIdFromLink(Uri.parse('https://book-of-universe.onrender.com/b/$bookId')), bookId);
+    expect(AppConfig.legalUrl('privacy', 'ar'), 'https://whsto.com/apps/kawn-library/privacy/');
+    expect(AppConfig.legalUrl('delete-account', 'fr'), 'https://whsto.com/fr/apps/kawn-library/delete-account/');
+    expect(bookIdFromLink(Uri.parse('https://kawn-library-api.onrender.com/b/$bookId')), bookId);
     expect(bookIdFromLink(Uri.parse('com.kawn.library://login-callback?code=1')), isNull);
     expect(bookIdFromLink(Uri.parse('https://x/b/../../etc')), isNull);
   });
@@ -140,5 +144,11 @@ void main() {
     await paid.session.refreshEntitlement();
     expect([free.session.isPremium, free.session.showAds], [false, true]);
     expect([paid.session.isPremium, paid.session.showAds], [true, false]);
+  });
+
+  test('text keeps its own direction in any interface language', () {
+    expect(directionOf('«تجد سلمى رسالة.»'), TextDirection.rtl);
+    expect(directionOf('12. Été à Alger'), TextDirection.ltr);
+    expect(directionOf(''), TextDirection.ltr);
   });
 }

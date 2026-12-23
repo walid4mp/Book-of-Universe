@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:in_app_purchase/in_app_purchase.dart' show ProductDetails;
 import 'package:kawn_library/core/session.dart';
 import 'package:kawn_library/core/settings.dart';
 import 'package:kawn_library/core/ui.dart';
@@ -37,18 +38,18 @@ class TestEnv {
   final SharedPreferences prefs;
   final List<http.Request> log;
 
-  Widget wrap(Widget page) => MultiProvider(
+  Widget wrap(Widget page, {GlobalKey<NavigatorState>? nav}) => MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: settings), ChangeNotifierProvider.value(value: session), ChangeNotifierProvider(create: (_) => Purchases(session)), ChangeNotifierProvider(create: (_) => Downloads(repo, api, prefs)), ChangeNotifierProvider(create: (_) => PushService(session)),
       ],
       child: Consumer<AppSettings>(
-          builder: (_, s, _) => MaterialApp(
+          builder: (_, s, _) => MaterialApp(navigatorKey: nav,
               theme: kawnTheme(Brightness.light), darkTheme: kawnTheme(Brightness.dark), themeMode: s.themeMode, locale: s.locale, supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
               // ignore: deprecated_member_use
               localizationsDelegates: GlobalMaterialLocalizations.delegates, home: page)));
 }
 
-Future<TestEnv> testEnv({Map<String, Object? Function(http.Request)> routes = const {}, List<String> roles = const ['reader'], bool premium = false, bool signedIn = true, String lang = 'ar'}) async {
+Future<TestEnv> testEnv({Map<String, Object? Function(http.Request)> routes = const {}, List<String> roles = const ['reader'], bool premium = false, bool signedIn = true, String lang = 'ar', bool store = false}) async {
   SharedPreferences.setMockInitialValues({'lang': lang});
   final prefs = await SharedPreferences.getInstance();
   final log = <http.Request>[];
@@ -61,7 +62,7 @@ Future<TestEnv> testEnv({Map<String, Object? Function(http.Request)> routes = co
     'rest/v1/chapters': (_) => {'content': [for (var i = 0; i < 40; i++) 'الفَقْرَةُ رقم $i وفيها كلامٌ عن المدينةِ القديمة والنجوم.'].join('\n')},
     'rest/v1/books': (r) => _single(r) ? bookJson() : [bookJson()], 'rest/v1/categories': (_) => [for (var i = 1; i < 6; i++) categoryJson(i)], 'rest/v1/reviews': (_) => [{'id': 'r1', 'user_id': 'x', 'rating': 4, 'body': 'كتاب جميل', 'created_at': '2026-01-01T00:00:00Z', 'is_hidden': false, 'profiles': {'display_name': 'سارة', 'avatar_url': null}}],
     'rest/v1/bookmarks': (r) => r.method == 'POST' ? {...jsonDecode(r.body) as Map, 'id': 'm1', 'created_at': '2026-01-01T00:00:00Z'} : [],
-    'rest/v1/library_items': (r) => _single(r) ? null : [], 'rest/v1/reading_progress': (r) => _single(r) ? null : [{'book_id': bookId, 'percent': 42, 'updated_at': '2026-01-01T00:00:00Z', 'books': bookJson()}], 'rest/v1/follows': (_) => null, 'save_progress': (_) => null,
+    'rest/v1/library_items': (r) => _single(r) ? null : [], 'rest/v1/reading_progress': (r) => _single(r) ? null : [{'book_id': bookId, 'percent': 42, 'updated_at': '2026-01-01T00:00:00Z', 'books': bookJson()}], 'rest/v1/follows': (_) => null, 'rest/v1/blocks': (_) => [], 'save_progress': (_) => null,
     'admin_stats': (_) => {'users': 12, 'users_30d': 3, 'active_readers_7d': 4, 'books': 9, 'books_published': 7, 'books_pending': 2, 'reads': 321, 'subscriptions_active': 1, 'reports_open': 1, 'ai_requests_30d': 44, 'revenue': [{'currency': 'DZD', 'total': 1200.5, 'last_30d': 600}], 'reads_by_day': [for (var i = 1; i < 15; i++) {'day': '2026-01-${'$i'.padLeft(2, '0')}', 'reads': i}], 'signups_by_day': [for (var i = 1; i < 15; i++) {'day': '2026-01-${'$i'.padLeft(2, '0')}', 'count': 0}], 'top_books': [bookJson()]},
     'admin_list_users': (_) => [{'id': uid, 'email': 'reader@example.com', 'display_name': 'قارئ', 'avatar_url': null, 'status': 'active', 'roles': ['reader', 'writer'], 'is_premium': true, 'created_at': '2026-01-01T00:00:00Z'}],
     'admin_list_submissions': (_) => [{'id': 's1', 'book_id': bookId, 'title': 'عمل للمراجعة', 'author_name': 'كاتب', 'status': 'submitted', 'author_note': 'ملاحظة', 'assigned_to': null, 'created_at': '2026-01-01T00:00:00Z'}],
@@ -90,9 +91,17 @@ Future<TestEnv> testEnv({Map<String, Object? Function(http.Request)> routes = co
     await db.auth.recoverSession(jsonEncode({'access_token': '${part({'alg': 'HS256'})}.${part({'sub': uid, 'exp': exp})}.x', 'token_type': 'bearer', 'refresh_token': 'r', 'expires_in': 86400, 'expires_at': exp, 'user': {'id': uid, 'aud': 'authenticated', 'email': 'reader@example.com', 'app_metadata': <String, dynamic>{}, 'user_metadata': <String, dynamic>{}, 'created_at': '2026-01-01T00:00:00Z', 'email_confirmed_at': '2026-01-01T00:00:00Z'}}));
   }
   final repo = Repo(db, prefs), api = Api(token: () => 'token', client: MockClient(handler), baseUrl: 'http://backend.local');
-  final session = Session(repo, api, MonetizationService(api, () => uid));
+  final session = Session(repo, api, TestStore(api, store));
   if (signedIn) await session.refresh();
   return TestEnv(repo, api, session, AppSettings(prefs), prefs, log);
+}
+
+/// Google Play selling every plan, or none.
+class TestStore extends MonetizationService {
+  TestStore(Api api, this.open) : super(api, () => uid);
+  final bool open;
+  @override
+  Future<Map<String, ProductDetails>> products(Set<String> ids) async => {if (open) for (final id in ids) id: ProductDetails(id: id, title: id, description: '', price: '4.99 €', rawPrice: 4.99, currencyCode: 'EUR')};
 }
 
 const _json = {'content-type': 'application/json; charset=utf-8'};

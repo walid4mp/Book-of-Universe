@@ -130,6 +130,27 @@ class Repo {
   Future<void> setFollowing(String authorId, bool on) =>
       on ? db.from('follows').upsert({'follower_id': uid, 'following_id': authorId}) : db.from('follows').delete().eq('follower_id', uid).eq('following_id', authorId);
 
+  // ---- blocked people ----
+  String get _blockedKey => 'blocked_$uid';
+
+  /// Kept on the phone too, so that lists stay filtered offline.
+  Set<String> get blocked => (prefs.getStringList(_blockedKey) ?? const []).toSet();
+  bool hides(Book b) => b.catalogAuthorId == null && blocked.contains(b.authorId);
+  Future<List<Json>> blockedPeople() async {
+    final rows = _list(await db.from('blocks').select('blocked_id,profiles!blocks_blocked_id_fkey(display_name,avatar_url)').eq('blocker_id', uid).order('created_at'), (j) => j);
+    await prefs.setStringList(_blockedKey, [for (final r in rows) r['blocked_id'] as String]);
+    return rows;
+  }
+
+  Future<void> setBlocked(String id, bool on) async {
+    if (on) {
+      await db.from('blocks').upsert({'blocker_id': uid, 'blocked_id': id});
+    } else {
+      await db.from('blocks').delete().eq('blocker_id', uid).eq('blocked_id', id);
+    }
+    await prefs.setStringList(_blockedKey, [...blocked.where((x) => x != id), if (on) id]);
+  }
+
   // ---- account ----
   Future<Account> account() async {
     final j = await _rpc<Map?>('my_account');

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:provider/provider.dart';
+import '../../core/session.dart';
 import '../../core/settings.dart';
 import '../../core/ui.dart';
 import '../../core/widgets.dart';
@@ -115,7 +116,7 @@ class _ExplorePageState extends State<ExplorePage> {
           Expanded(
               child: PagedList<Book>(
                   pairWhenWide: true,
-                  key: ValueKey((_f.query, _f.category, _f.language, _f.free, _f.format, _f.sort)), load: (o) => context.session.repo.search(_f, offset: o), item: (c, b, _) => BookTile(b, onTap: () => push(c, BookPage(book: b))),
+                  key: ValueKey((_f.query, _f.category, _f.language, _f.free, _f.format, _f.sort)), load: (o) => context.session.repo.search(_f, offset: o), item: (c, b, _) => c.watch<Session>().repo.hides(b) ? const SizedBox.shrink() : BookTile(b, onTap: () => push(c, BookPage(book: b))),
                   empty: StateMessage(icon: Icons.search_off_rounded, title: context.t('no_results'), body: context.t('no_results_body'), action: _f.activeCount > 0 || _f.query.isNotEmpty ? context.t('clear_filters') : null, onAction: () {
                     _text.clear();
                     _set(const SearchFilter());

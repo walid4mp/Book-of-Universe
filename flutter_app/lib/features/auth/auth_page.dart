@@ -163,7 +163,7 @@ class _AuthPageState extends State<AuthPage> {
 }
 
 Future<void> openLegal(BuildContext c, String page) async {
-  final ok = await launchUrl(Uri.parse('${AppConfig.backendUrl}/$page?lang=${c.read<AppSettings>().lang}'), mode: LaunchMode.externalApplication);
+  final ok = await launchUrl(Uri.parse(AppConfig.legalUrl(page, c.read<AppSettings>().lang)), mode: LaunchMode.externalApplication);
   if (!ok && c.mounted) toast(c, c.t('err_generic'));
 }
 

@@ -37,7 +37,7 @@ android {
         versionName = flutter.versionName
         // Without an ID the ads SDK crashes at start; Google's sample app ID shows nothing because no ad unit is set.
         manifestPlaceholders["admobAppId"] = defines["ADMOB_APP_ID"] ?: "ca-app-pub-3940256099942544~3347511713"
-        manifestPlaceholders["linkHost"] = URI(defines["BACKEND_URL"] ?: "https://book-of-universe.onrender.com").host
+        manifestPlaceholders["linkHost"] = URI(defines["BACKEND_URL"] ?: "https://kawn-library-api.onrender.com").host
         // Lets Android show a push while the app is closed, before Dart runs.
         if (defines.containsKey("FIREBASE_APP_ID")) {
             resValue("string", "google_app_id", defines["FIREBASE_APP_ID"]!!)
@@ -46,6 +46,8 @@ android {
             resValue("string", "project_id", defines["FIREBASE_PROJECT_ID"] ?: "")
         }
     }
+
+    if (!defines.containsKey("ADMOB_BANNER_ANDROID")) sourceSets.getByName("release").manifest.srcFile("src/noads/AndroidManifest.xml")
 
     signingConfigs {
         if (keyFile.exists()) create("release") {

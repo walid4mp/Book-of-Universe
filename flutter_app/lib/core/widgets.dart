@@ -437,6 +437,15 @@ String shortDate(BuildContext c, DateTime? d) => d == null ? '' : _digits(Materi
 String shortMonthDay(BuildContext c, DateTime d) => _digits(MaterialLocalizations.of(c).formatShortMonthDay(d));
 
 /// A title in its own language's direction, aligned with the interface around it.
+/// Direction of text people wrote, from its first letter: Arabic inside the English interface keeps its full stop at the end.
+TextDirection directionOf(String text) {
+  final m = RegExp(r'[A-Za-z\u00C0-\u024F\u0590-\u08FF\uFB1D-\uFEFC]').firstMatch(text);
+  return m != null && m[0]!.codeUnitAt(0) >= 0x590 ? TextDirection.rtl : TextDirection.ltr;
+}
+
+/// The start side of the interface, whatever the direction of the text.
+TextAlign startOf(BuildContext context) => Directionality.of(context) == TextDirection.rtl ? TextAlign.right : TextAlign.left;
+
 class BookTitle extends StatelessWidget {
   const BookTitle(this.book, {super.key, this.style, this.maxLines});
   final Book book;
@@ -445,7 +454,7 @@ class BookTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(book.title,
       style: style, maxLines: maxLines, overflow: maxLines == null ? null : TextOverflow.ellipsis,
-      textDirection: book.language == 'ar' ? TextDirection.rtl : TextDirection.ltr, textAlign: Directionality.of(context) == TextDirection.rtl ? TextAlign.right : TextAlign.left);
+      textDirection: book.language == 'ar' ? TextDirection.rtl : TextDirection.ltr, textAlign: startOf(context));
 }
 
 extension SessionX on BuildContext {

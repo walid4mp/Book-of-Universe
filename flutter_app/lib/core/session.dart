@@ -32,6 +32,9 @@ class Session extends ChangeNotifier {
   Json entitlement = const {};
   Json adSettings = const {};
 
+  /// Whether Google Play sells at least one plan here. Offers stay hidden until it does.
+  bool canSubscribe = false;
+
   /// Set while signed in; push and downloads clean up through this.
   Future<void> Function()? beforeSignOut;
 
@@ -73,6 +76,7 @@ class Session extends ChangeNotifier {
       account = a;
       await repo.prefs.setString(cacheKey, jsonEncode(a.raw));
       unawaited(repo.flushProgress());
+      unawaited(repo.blockedPeople().then((_) => notifyListeners(), onError: (_) {})); // the saved list stays in use
       unawaited(refreshUnread());
       unawaited(refreshEntitlement());
     } catch (e) {
@@ -86,11 +90,22 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refreshUnread() async {
+  Future<void> setBlocked(String id, bool on) async {
+    await repo.setBlocked(id, on);
+    notifyListeners();
+  }
+
+  /// Returns whether there are more unread notifications than before.
+  Future<bool> refreshUnread() async {
     try {
-      unread = await repo.unread();
+      final before = unread, now = await repo.unread();
+      if (now == before) return false;
+      unread = now;
       notifyListeners();
-    } catch (_) {/* badge only */}
+      return now > before;
+    } catch (_) {
+      return false; // badge only
+    }
   }
 
   Future<void> refreshEntitlement() async {
@@ -100,6 +115,10 @@ class Session extends ChangeNotifier {
       entitlement = r[0];
       adSettings = Json.from(r[1]['settings'] as Map? ?? const {});
       if (was != isPremium) account = await repo.account();
+      notifyListeners();
+      final can = (await billing.planProducts([for (final p in r[1]['plans'] as List? ?? const []) Json.from(p)])).isNotEmpty;
+      if (can == canSubscribe) return;
+      canSubscribe = can;
       notifyListeners();
     } catch (_) {/* stays without ads and with the entitlement the database reported */}
   }

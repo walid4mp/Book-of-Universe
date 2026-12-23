@@ -78,3 +78,10 @@ test('إعدادات الربح: المستخدم غير المدير مرفوض
   const r = await call(createApp(cfg, mockFetch({ roles: ['writer'] })), 'PATCH', '/admin/monetization/settings', { headers: { authorization: 'Bearer good' }, body: { ads_enabled: false } });
   assert.equal(r.status, 403);
 });
+test('إعدادات ناقصة: الصفحات القانونية تعمل والبقية 503 صريح', async () => {
+  const bare = loadConfig({});
+  const app = createApp(bare, mockFetch()); await new Promise((r) => app.listen(0, r)); const u = `http://127.0.0.1:${app.address().port}`;
+  for (const p of ['privacy', 'terms', 'delete-account', 'health']) assert.equal((await fetch(`${u}/${p}`)).status, 200);
+  for (const p of ['/webhooks/notifications', '/ai/chat', '/account/delete']) assert.equal((await fetch(u + p, { method: 'POST', body: '{}' })).status, 503);
+  app.close(); app.closeAllConnections();
+});

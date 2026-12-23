@@ -1,0 +1,26 @@
+KAWN Library est une application pour lire et écrire en arabe. Ouvrez une histoire et reprenez-la là où vous l'aviez laissée.
+
+Lire
+• Des nouvelles originales : romance, fantasy, horreur, mystère, drame, aventure, histoire, poésie et plus.
+• Un lecteur confortable : taille du texte, marges et mode nuit à votre goût.
+• Votre position est enregistrée automatiquement, avec signets, notes et recherche dans le livre.
+
+Organiser
+• Favoris, livres enregistrés et historique, synchronisés avec votre compte.
+• Téléchargement des livres dont les ayants droit l'autorisent.
+
+Écrire et publier
+• Rédigez votre livre chapitre par chapitre et ajoutez sa couverture.
+• Le comité de la bibliothèque le relit avant publication et vous êtes informé de sa décision.
+
+Donner votre avis
+• Notez les livres, écrivez un avis et suivez les auteurs que vous aimez.
+• Signalez un livre, un avis ou une personne, et bloquez ceux dont vous ne voulez plus voir le contenu.
+
+Assistant IA
+• Posez des questions sur le livre ouvert, demandez un résumé, une explication ou un quiz.
+• Ses réponses sont automatiques et peuvent contenir des erreurs ; chacune peut être signalée.
+
+Interface en arabe, français et anglais. Les livres proposés actuellement sont en arabe.
+
+Un compte gratuit est nécessaire. Vous pouvez supprimer votre compte et vos données dans l'application à tout moment.

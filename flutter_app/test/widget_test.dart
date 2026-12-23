@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io' show SocketException;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kawn_library/core/settings.dart';
@@ -16,6 +17,7 @@ import 'package:kawn_library/features/ai/assistant_page.dart';
 import 'package:kawn_library/features/auth/auth_page.dart';
 import 'package:kawn_library/features/billing/subscription_page.dart';
 import 'package:kawn_library/features/book/book_page.dart';
+import 'package:kawn_library/features/explore/explore_page.dart';
 import 'package:kawn_library/features/home/home_page.dart';
 import 'package:kawn_library/features/notifications/notifications_page.dart';
 import 'package:kawn_library/features/reader/text_reader.dart';
@@ -23,6 +25,7 @@ import 'package:kawn_library/features/review/committee_page.dart';
 import 'package:kawn_library/features/shell/shell.dart';
 import 'package:kawn_library/features/writing/book_editor.dart';
 import 'package:kawn_library/features/writing/studio_page.dart';
+import 'package:kawn_library/main.dart';
 import 'helpers.dart';
 
 void size(WidgetTester t, Size s, {double text = 1}) {
@@ -39,7 +42,7 @@ void main() {
   // Any overflow, missing translation or build error fails these.
   final pages = <String, Widget Function()>{
     'shell': () => const Shell(), 'book': () => BookPage(book: Book.fromJson(bookJson(download: true))), 'reader': () => TextReader(book: Book.fromJson(bookJson())), 'assistant': () => const AssistantPage(), 'account': () => const AccountPage(), 'settings': () => const SettingsPage(),
-    'security': () => const SecurityPage(), 'activity': () => const ActivityPage(), 'subscription': () => const SubscriptionPage(), 'billing history': () => const BillingHistoryPage(), 'notifications': () => const NotificationsPage(), 'studio': () => const StudioPage(),
+    'security': () => const SecurityPage(), 'blocked': () => const BlockedPage(), 'activity': () => const ActivityPage(), 'subscription': () => const SubscriptionPage(), 'billing history': () => const BillingHistoryPage(), 'notifications': () => const NotificationsPage(), 'studio': () => const StudioPage(),
     'book editor': () => BookEditor(book: Book.fromJson(bookJson()), admin: true), 'committee': () => const CommitteePage(), 'admin': () => const AdminPage(), 'admin books': () => const AdminBooksPage(), 'admin categories': () => const AdminCategoriesPage(), 'admin authors': () => const AdminAuthorsPage(),
     'admin users': () => const AdminUsersPage(), 'admin subscriptions': () => const AdminSubscriptionsPage(), 'admin reports': () => const AdminReportsPage(), 'admin notify': () => const AdminNotifyPage(), 'admin ads': () => const AdminMonetizationPage(), 'admin settings': () => const AdminSettingsPage(), 'admin audit': () => const AdminAuditPage(),
   };
@@ -116,6 +119,66 @@ void main() {
     expect(find.text('تحقّق من بريدك'), findsOneWidget);
   });
 
+  testWidgets('a reader can report and block a reviewer, and unblock from Security', (t) async {
+    size(t, const Size(400, 1600));
+    final blocks = <Map<String, dynamic>>[];
+    final env = (await t.runAsync(() => testEnv(routes: {
+          'GET http://test.local/rest/v1/blocks': (_) => blocks, 'POST http://test.local/rest/v1/blocks': (r) {
+            blocks.add({'blocked_id': jsonDecode(r.body)['blocked_id'], 'profiles': {'display_name': 'سارة', 'avatar_url': null}});
+            return null;
+          }, 'DELETE http://test.local/rest/v1/blocks': (_) {
+            blocks.clear();
+            return null;
+          }, 'POST http://test.local/rest/v1/reports': (_) => null,
+        })))!;
+    await t.pumpWidget(env.wrap(BookPage(book: Book.fromJson(bookJson()))));
+    await settle(t);
+    Future<void> menu(String item) async {
+      final more = find.descendant(of: find.byType(Reviews), matching: find.byType(PopupMenuButton<String>));
+      await t.ensureVisible(more);
+      await settle(t, 3);
+      await t.tap(more);
+      await settle(t);
+      await t.tap(find.text(item));
+      await settle(t);
+    }
+
+    expect(find.text('كتاب جميل'), findsOneWidget);
+    await menu('الإبلاغ عن الشخص');
+    await t.tap(find.text('إرسال'));
+    await settle(t);
+    final report = jsonDecode(env.log.lastWhere((r) => r.method == 'POST' && r.url.path.endsWith('/reports')).body);
+    expect((report['target_type'], report['target_id'], report['reason']), ('user', 'x', 'copyright: «سارة»'));
+    await menu('حظر');
+    expect(find.text('حظر سارة؟'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'حظر'));
+    await settle(t);
+    expect(find.text('كتاب جميل'), findsNothing);
+    expect(env.repo.blocked, {'x'});
+    await t.pumpWidget(env.wrap(const BlockedPage()));
+    await settle(t);
+    await t.tap(find.text('إلغاء الحظر'));
+    await settle(t);
+    expect(find.text('لم تحظر أحداً'), findsOneWidget);
+    expect(env.repo.blocked, isEmpty);
+    await t.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('books of a blocked writer leave Home and search, but library authors stay', (t) async {
+    size(t, const Size(400, 1600));
+    final env = (await t.runAsync(() => testEnv(routes: {'rest/v1/blocks': (_) => [{'blocked_id': uid, 'profiles': null}]})))!;
+    await t.runAsync(env.repo.blockedPeople);
+    expect(env.repo.hides(Book.fromJson(bookJson())), isTrue);
+    expect(env.repo.hides(Book.fromJson({...bookJson(), 'catalog_author_id': 'a1'})), isFalse);
+    await t.pumpWidget(env.wrap(HomePage(onExplore: (_, {focus = false}) {})));
+    await settle(t);
+    expect(find.byType(BookShelf), findsNothing);
+    await t.pumpWidget(env.wrap(ExplorePage(controller: ExploreController())));
+    await settle(t);
+    expect(find.byType(BookTile), findsNothing);
+    await t.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('reader saves its place, bookmarks, and searches without diacritics', (t) async {
     size(t, const Size(400, 800));
     final env = (await t.runAsync(testEnv))!;
@@ -166,23 +229,39 @@ void main() {
     expect(find.text('تنزيل'), findsNothing);
   });
 
-  testWidgets('subscription cannot be bought when the store has no products', (t) async {
+  testWidgets('nothing is offered for sale until Google Play has the plans', (t) async {
     size(t, const Size(400, 1800));
     final env = (await t.runAsync(testEnv))!;
     await t.pumpWidget(env.wrap(const SubscriptionPage()));
     await settle(t);
     await t.pump(const Duration(seconds: 9));
     await settle(t);
+    expect(find.widgetWithText(FilledButton, 'اشترك'), findsNothing);
+    expect(find.text('لا توجد اشتراكات معروضة الآن'), findsOneWidget);
+    expect(find.text('استعادة المشتريات'), findsOneWidget);
+    await t.pumpWidget(env.wrap(HomePage(onExplore: (_, {focus = false}) {})));
+    await settle(t);
+    expect(find.byType(PremiumPrompt, skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('plans can be bought with their Play price once the store has them', (t) async {
+    size(t, const Size(400, 1800));
+    final env = (await t.runAsync(() => testEnv(store: true)))!;
+    await t.runAsync(env.session.refreshEntitlement);
+    expect(env.session.canSubscribe, isTrue);
+    await t.pumpWidget(env.wrap(const SubscriptionPage()));
+    await settle(t);
     final buttons = t.widgetList<FilledButton>(find.widgetWithText(FilledButton, 'اشترك'));
-    expect(buttons, isNotEmpty);
-    expect(buttons.every((b) => b.onPressed == null), isTrue);
-    expect(find.textContaining('تعذّر تحميل الأسعار'), findsOneWidget);
+    expect(buttons, hasLength(2));
+    expect(buttons.every((b) => b.onPressed != null), isTrue);
+    expect(find.textContaining('4.99 €'), findsNWidgets(2));
   });
 
   testWidgets('chat shows the answer, and the plans when the quota is used up', (t) async {
     size(t, const Size(400, 900));
     var quota = false;
-    final env = (await t.runAsync(() => testEnv(routes: {'/ai/assistant': (_) => quota ? http.Response('{"error":"ai_quota_exceeded"}', 429) : {'result': 'إجابة **واضحة**'}})))!;
+    final env = (await t.runAsync(() => testEnv(store: true, routes: {'/ai/assistant': (_) => quota ? http.Response('{"error":"ai_quota_exceeded"}', 429) : {'result': 'إجابة **واضحة**'}})))!;
+    await t.runAsync(env.session.refreshEntitlement);
     await t.pumpWidget(env.wrap(const AssistantPage()));
     await settle(t);
     await t.enterText(find.byType(TextField), 'سؤال');
@@ -219,5 +298,75 @@ void main() {
     await settle(t);
     expect(find.textContaining('آخر نسخة محفوظة'), findsOneWidget);
     expect(find.text('كتاب مميز'), findsWidgets);
+  });
+
+  testWidgets('a notification arriving while the app is open is announced and opens', (t) async {
+    size(t, const Size(400, 900));
+    for (final n in ['com.llfbandit.app_links/events', 'com.llfbandit.app_links/messages']) {
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(n), (_) async => null);
+    }
+    var unread = 0;
+    final env = (await t.runAsync(() => testEnv(roles: ['reader', 'admin'], routes: {
+          'unread_notifications': (_) => unread,
+          'my_notifications': (_) => [{'id': 'n1', 'type': 'new_submission', 'title': 'رواية', 'body': '', 'data': {'book_id': bookId}, 'is_read': false, 'created_at': '2026-01-01T00:00:00Z'}],
+        })))!;
+    await t.runAsync(env.session.refresh);
+    await t.pumpWidget(env.wrap(const AppGate(), nav: navigatorKey));
+    await settle(t);
+    await t.pump(const Duration(seconds: 46));
+    await settle(t);
+    expect(find.text('لديك إشعار جديد'), findsNothing);
+    unread = 1;
+    await t.pump(const Duration(seconds: 46));
+    await settle(t);
+    expect(find.text('لديك إشعار جديد'), findsOneWidget);
+    await t.tap(find.descendant(of: find.byType(SnackBar), matching: find.text('فتح')));
+    await settle(t);
+    expect(find.text('عمل جديد ينتظر المراجعة'), findsOneWidget);
+    await t.tap(find.text('عمل جديد ينتظر المراجعة'));
+    await settle(t);
+    expect(find.byType(CommitteePage), findsOneWidget);
+  });
+
+  testWidgets('an AI answer can be reported, with its text attached', (t) async {
+    size(t, const Size(400, 900));
+    Map<String, dynamic>? sent;
+    final env = (await t.runAsync(() => testEnv(routes: {'rest/v1/reports': (r) {
+          sent = jsonDecode(r.body) as Map<String, dynamic>;
+          return null;
+        }})))!;
+    await t.pumpWidget(env.wrap(Scaffold(body: SingleChildScrollView(child: ChatBubble((mine: false, text: 'إجابة خاطئة ${'س' * 2000}'))))));
+    await settle(t);
+    await t.ensureVisible(find.byTooltip('إبلاغ'));
+    await t.tap(find.byTooltip('إبلاغ'));
+    await settle(t);
+    await t.tap(find.text('إرسال'));
+    await settle(t);
+    expect(sent!['target_type'], 'ai');
+    expect(sent!['reason'], contains('إجابة خاطئة'));
+    expect((sent!['reason'] as String).length, lessThanOrEqualTo(1000));
+  });
+
+  testWidgets('an administrator adds a category by its names alone', (t) async {
+    size(t, const Size(400, 1000));
+    Map<String, dynamic>? sent;
+    final env = (await t.runAsync(() => testEnv(roles: ['reader', 'admin'], routes: {'rest/v1/categories': (r) {
+          if (r.method == 'GET') return [categoryJson(1)];
+          final b = jsonDecode(r.body);
+          sent = Map<String, dynamic>.from(b is List ? b.first as Map : b as Map);
+          return null;
+        }})))!;
+    await t.pumpWidget(env.wrap(const AdminCategoriesPage()));
+    await settle(t);
+    await t.tap(find.text('إضافة'));
+    await settle(t);
+    final fields = find.byType(TextField);
+    await t.enterText(fields.at(0), 'الأطفال');
+    await t.enterText(fields.at(1), 'Jeunesse');
+    await t.enterText(fields.at(2), 'Children');
+    await t.tap(find.text('حفظ'));
+    await settle(t);
+    expect(sent!['name_ar'], 'الأطفال');
+    expect(sent!['slug'], startsWith('children-'));
   });
 }

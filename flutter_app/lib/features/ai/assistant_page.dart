@@ -236,6 +236,7 @@ class _ToolPageState extends State<ToolPage> {
             Wrap(spacing: 8, children: [
               TextButton.icon(onPressed: () => copyText(context, _result!), icon: const Icon(Icons.copy_rounded), label: Text(context.t('copy'))),
               TextButton.icon(onPressed: () => setState(() => _text.text = _result!), icon: const Icon(Icons.edit_note_rounded), label: Text(context.t('use_as_input'))),
+              TextButton.icon(onPressed: () => reportDialog(context, 'ai', context.session.repo.uid, quote: _result!), icon: const Icon(Icons.flag_outlined), label: Text(context.t('report'))),
             ]),
             Text(context.t('ai_disclaimer'), style: Theme.of(context).textTheme.bodySmall!.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],

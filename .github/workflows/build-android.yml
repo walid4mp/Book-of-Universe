@@ -3,16 +3,34 @@ name: Test and build Android (APK + AAB)
 on:
   push:
   workflow_dispatch:
+    inputs:
+      deliver:
+        description: Where the tested bundle goes
+        type: choice
+        default: nowhere
+        options: [nowhere, github-draft, play-closed-draft, play-closed, play-production-draft, play-status]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.deliver }} # neither a push nor a status check may stop a delivery
   cancel-in-progress: true
 
 jobs:
+  # Only reads what Google Play holds for this app.
+  play-status:
+    if: inputs.deliver == 'play-status'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - run: node flutter_app/store/publish.js status
+        env: { PLAY_SERVICE_ACCOUNT_JSON: '${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}' }
+
   backend:
+    if: inputs.deliver != 'play-status'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -22,6 +40,7 @@ jobs:
         working-directory: backend
 
   database:
+    if: inputs.deliver != 'play-status'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -35,6 +54,7 @@ jobs:
         env: { PGHOST: localhost, PGPORT: '5432', PGUSER: postgres }
 
   app:
+    if: inputs.deliver != 'play-status'
     runs-on: ubuntu-latest
     defaults:
       run: { working-directory: flutter_app }
@@ -62,7 +82,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          BACKEND_URL: https://kawn-library-api.onrender.com
           GOOGLE_SIGN_IN: ${{ secrets.GOOGLE_SIGN_IN }}
           ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
           ADMOB_BANNER_ANDROID: ${{ secrets.ADMOB_BANNER_ANDROID }}
@@ -132,6 +152,12 @@ jobs:
           $BT/aapt2 dump badging $APK | grep -E "^package|sdkVersion|targetSdk|uses-permission|application-label" | head -30
           $BT/apksigner verify --print-certs $APK | head -2
           mkdir -p /tmp/apk && unzip -qo $APK -d /tmp/apk
+          # Google Play requires 16 KB memory pages on 64-bit devices.
+          $BT/zipalign -c -P 16 4 $APK
+          for so in /tmp/apk/lib/arm64-v8a/*.so /tmp/apk/lib/x86_64/*.so; do
+            readelf -lW "$so" | awk -v f="$so" '$1=="LOAD" && strtonum($NF) < 16384 { print "::error::Not aligned to 16 KB: " f; bad=1 } END { exit bad }'
+          done
+          echo "All 64-bit libraries support 16 KB pages"
           python3 - <<'PY'
           # Real key material only: libraries legitimately contain the bare prefixes.
           import base64, pathlib, re, sys
@@ -159,6 +185,9 @@ jobs:
     needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { api: [34, 36] } # 36 is the version the app targets
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -169,11 +198,43 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           disable-animations: true
           script: bash .github/smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: smoke-test, path: smoke }
+        with: { name: 'smoke-test-${{ matrix.api }}', path: smoke }
+
+  # A draft release is visible only to people who can push to the repository.
+  draft:
+    if: inputs.deliver == 'github-draft'
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: kawn-library-android, path: dist }
+      - run: gh release create "build-$GITHUB_RUN_NUMBER" --draft --target "$GITHUB_SHA" --title "KAWN Library build $((GITHUB_RUN_NUMBER + 100))" --notes "Built and tested from $GITHUB_SHA" $(find dist -name 'app-release.*')
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+
+  play:
+    if: startsWith(inputs.deliver, 'play-')
+    needs: smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - uses: actions/download-artifact@v4
+        with: { name: kawn-library-android, path: dist }
+      - name: The bundle carries the KAWN upload key
+        run: |
+          keytool -printcert -jarfile "$(find dist -name '*.aab')" | grep -q '56:BD:9D:47:66:22:93:D5:97:2B:13:9F:D0:04:49:8D:F6:89:26:9C:7B:45:08:F2:1C:EF:60:C6:87:14:98:EE' ||
+            { echo '::error::The bundle is not signed with the KAWN upload key: check the four ANDROID_KEY* secrets.'; exit 1; }
+      - run: node flutter_app/store/publish.js "$(find dist -name '*.aab')" "$DELIVER"
+        env:
+          DELIVER: ${{ inputs.deliver }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
